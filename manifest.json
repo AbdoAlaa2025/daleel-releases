@@ -1,11 +1,12 @@
 {
-  "versionCode": 16,
-  "versionName": "1.0.15",
-  "apkUrl": "https://raw.githubusercontent.com/AbdoAlaa2025/daleel-releases/main/daleel-1.0.15.apk",
+  "versionCode": 17,
+  "versionName": "1.0.16",
+  "apkUrl": "https://raw.githubusercontent.com/AbdoAlaa2025/daleel-releases/main/daleel-1.0.16.apk",
   "publishedAt": "2026-12-06",
-  "sizeBytes": 534688,
+  "sizeBytes": 844285,
   "notes": [
-    "ظبطنا ظهور المايك الذهبي في شريط التبويبات عشان ميتقصّش من فوق.",
-    "تحسينات صغيرة في المسافات على شاشات صغيرة."
+    "أيقونة دَلِيل الجديدة ركبت: شمس ذهبية و٣ أهرامات وموجات النيل على أزرق النيل، بكل المقاسات والـadaptive.",
+    "لون النص الثانوي بقى أغمق شوية عشان يبقى أوضح وأسهل في القراءة.",
+    "الوضع المبسط اتكمّل: زر مايك ثابت تحت بعرض الشاشة، وزر «اسمع» جنب كل كارت خدمة."
   ]
 }
