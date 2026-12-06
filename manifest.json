@@ -1,11 +1,13 @@
 {
-  "versionCode": 25,
-  "versionName": "1.0.24",
-  "apkUrl": "https://raw.githubusercontent.com/AbdoAlaa2025/daleel-releases/main/daleel-1.0.24.apk",
+  "versionCode": 26,
+  "versionName": "1.0.25",
+  "apkUrl": "https://raw.githubusercontent.com/AbdoAlaa2025/daleel-releases/main/daleel-1.0.25.apk",
   "publishedAt": "2026-12-06",
   "sizeBytes": 882624,
   "notes": [
-    "فحص التحديث بقى أدق: لو موقع التحميل رجّع نسخة قديمة من ملف التحديث، التطبيق بيجيب النسخة الصح من مكان تاني قبل ما يقول مفيش تحديث."
+    "بيانات الخدمات بقت بتتحدّث لوحدها مع كل نسخة جديدة، بدل ما تفضل قديمة عند اللي مسطّب نسخة قديمة.",
+    "تنضيف داخلي: كل المفاتيح والإعدادات بقت متعرّفة في مكان واحد، وده بيمنع أي تعارض بينها.",
+    "إصلاحات صغيرة في فحص التحديث وصفحة «عن التطبيق»."
   ],
-  "sha256": "150a4e647ae01846a325c9ce2c1107abd6066f64228968f008a053b7314a2b3c"
+  "sha256": "6958f5e491640e0cbf7e5496877998169f04f0a8c5d1dfbc19f0f88d2271b115"
 }
