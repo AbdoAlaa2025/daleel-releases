@@ -1,13 +1,11 @@
 {
-  "versionCode": 24,
-  "versionName": "1.0.23",
-  "apkUrl": "https://raw.githubusercontent.com/AbdoAlaa2025/daleel-releases/main/daleel-1.0.23.apk",
+  "versionCode": 25,
+  "versionName": "1.0.24",
+  "apkUrl": "https://raw.githubusercontent.com/AbdoAlaa2025/daleel-releases/main/daleel-1.0.24.apk",
   "publishedAt": "2026-12-06",
   "sizeBytes": 882624,
   "notes": [
-    "أيقونات الأقسام وكروت الخدمات بقت باينة في الوضع الداكن، ومش غامقة على غامق.",
-    "كروت «الأكثر استخدامًا» بتكتب عدد الخطوات أو المستندات، ومش بتكتب «٠» خلاص.",
-    "تحسين بسيط في شكل الكروت في الوضع الداكن."
+    "فحص التحديث بقى أدق: لو موقع التحميل رجّع نسخة قديمة من ملف التحديث، التطبيق بيجيب النسخة الصح من مكان تاني قبل ما يقول مفيش تحديث."
   ],
-  "sha256": "fce5e8a871611a3d504f8f496ec033c770bcd0e7412989083d4218b7cb55718f"
+  "sha256": "9e9ddb77bdd33c56561ab4e5be68004186214364f80b39fd53cf2036191c0229"
 }
