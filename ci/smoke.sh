@@ -4,8 +4,8 @@
 set -u
 
 shot() {
-  adb shell screencap -p "/sdcard/$1.png" >/dev/null 2>&1
-  adb pull "/sdcard/$1.png" "$1.png" >/dev/null 2>&1
+  adb shell screencap -p "/sdcard/$1.png" < /dev/null >/dev/null 2>&1
+  adb pull "/sdcard/$1.png" "$1.png" < /dev/null >/dev/null 2>&1
   echo "shot $1"
 }
 
