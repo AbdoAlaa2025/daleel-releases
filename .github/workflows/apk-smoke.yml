@@ -53,6 +53,8 @@ jobs:
           ls -l app.apk
           sha256sum app.apk | tee sha.txt
 
+      - uses: actions/checkout@v4
+
       - name: محاكي + تثبيت + مشوار الشاشات
         uses: reactivecircus/android-emulator-runner@v2
         env:
@@ -65,47 +67,7 @@ jobs:
           arch: x86_64
           disable-animations: true
           emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect
-          script: |
-            set -u
-            shot() { adb shell screencap -p /sdcard/$1.png >/dev/null 2>&1; adb pull /sdcard/$1.png $1.png >/dev/null 2>&1; echo "shot $1"; }
-            tapText() {
-              adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
-              adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1
-              B=$(python3 - "$1" <<'PY'
-            import sys,re,io
-            want=sys.argv[1]
-            try: s=io.open('/tmp/ui.xml',encoding='utf-8',errors='ignore').read()
-            except Exception: sys.exit(0)
-            for m in re.finditer(r'text="([^"]*)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', s):
-                if want and want in m.group(1):
-                    print((int(m.group(2))+int(m.group(4)))//2, (int(m.group(3))+int(m.group(5)))//2); break
-            PY
-            )
-              if [ -n "$B" ]; then adb shell input tap $B; echo "tap '$1' at $B"; else echo "NOT FOUND: $1"; fi
-            }
-            adb install -r app.apk
-            A="$ACT"
-            [ -z "$A" ] && A=$(adb shell cmd package resolve-activity --brief "$PKG" | tail -1 | tr -d '\r')
-            echo "activity: $A"
-            adb shell am start -W -n "$A"
-            sleep 10
-            shot 00-launch
-            i=1
-            echo "$WALK" | tr ';' '\n' | while read -r step; do
-              step=$(echo "$step" | sed 's/^ *//; s/ *$//')
-              [ -z "$step" ] && continue
-              case "$step" in
-                tap:*) tapText "${step#tap:}" ;;
-                *) adb shell $step ;;
-              esac
-              sleep 3
-              shot "$(printf %02d $i)-step"
-              i=$((i+1))
-            done
-            echo "== focus"; adb shell dumpsys window | grep -E "mCurrentFocus" | head -3
-            echo "== crash buffer"; adb logcat -d -b crash | tail -80 | tee crash.txt
-            adb logcat -d > logcat.txt
-            echo "== process"; adb shell ps -A | grep "$PKG" || echo "PROCESS NOT RUNNING"
+          script: bash ci/smoke.sh
 
       - name: ارفع الأدلة
         if: always()
