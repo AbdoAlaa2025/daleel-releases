@@ -189,6 +189,11 @@ echo "${WALK:-}" | tr ';' '\n' | while read -r step; do
   i=$((i + 1))
 done
 
+echo "== ui hierarchy"
+adb shell uiautomator dump /sdcard/ui.xml < /dev/null >/dev/null 2>&1
+adb pull /sdcard/ui.xml ui.xml >/dev/null 2>&1 || adb shell cat /sdcard/ui.xml > ui.xml 2>/dev/null
+wc -c ui.xml 2>/dev/null || echo "no ui.xml"
+
 echo "== focus"
 adb shell dumpsys window | grep -E "mCurrentFocus" | head -3
 echo "== crash buffer"
