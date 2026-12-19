@@ -123,6 +123,10 @@ for _ in $(seq 1 30); do
   [ "$b" = "1" ] && break
   sleep 2
 done
+# دقة الشاشة الكاملة عشان اللقطات تتقري (320×640 كانت صغيرة أوي)
+adb shell wm size 1080x1920 < /dev/null >/dev/null 2>&1
+adb shell wm density 420 < /dev/null >/dev/null 2>&1
+
 adb shell settings put system accelerometer_rotation 0 < /dev/null >/dev/null 2>&1
 adb shell settings put system user_rotation "$ROT" < /dev/null >/dev/null 2>&1
 
