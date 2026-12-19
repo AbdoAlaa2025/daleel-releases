@@ -71,6 +71,38 @@ for node in re.finditer(r'<node\b[^>]*>', s):
     break
 PY
 
+# بيسحب جوه أول عنصر قابل للتمرير على الشاشة (ولا في نص الشاشة لو ملقاش)
+scroll_step() {
+  dump_ui
+  local b
+  b=$(python3 - <<'PY'
+import re, io
+try:
+    s = io.open('/tmp/ui.xml', encoding='utf-8', errors='ignore').read()
+except Exception:
+    raise SystemExit(0)
+for node in re.finditer(r'<node\b[^>]*>', s):
+    tag = node.group(0)
+    if 'scrollable="true"' not in tag:
+        continue
+    b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', tag)
+    if not b:
+        continue
+    x1, y1, x2, y2 = map(int, b.groups())
+    cx = (x1 + x2) // 2
+    print(cx, y2 - 40, cx, y1 + 40)
+    break
+PY
+)
+  if [ -n "$b" ]; then
+    adb shell input swipe $b 300 < /dev/null
+    echo "scroll $b"
+  else
+    adb shell input swipe 160 500 160 200 300 < /dev/null
+    echo "scroll (fallback)"
+  fi
+}
+
 tap_text() {
   dump_ui
   local coords
@@ -149,6 +181,7 @@ echo "${WALK:-}" | tr ';' '\n' | while read -r step; do
       echo "tap xy $c"
       ;;
     tap:*) tap_text "${step#tap:}" ;;
+    scroll*) scroll_step ;;
     *) adb shell $step < /dev/null ;;
   esac
   wait_idle
