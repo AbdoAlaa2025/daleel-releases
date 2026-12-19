@@ -194,6 +194,22 @@ adb shell uiautomator dump /sdcard/ui.xml < /dev/null >/dev/null 2>&1
 adb pull /sdcard/ui.xml ui.xml >/dev/null 2>&1 || adb shell cat /sdcard/ui.xml > ui.xml 2>/dev/null
 wc -c ui.xml 2>/dev/null || echo "no ui.xml"
 
+echo "== ui hierarchy"
+adb shell uiautomator dump /sdcard/ui.xml < /dev/null >/dev/null 2>&1
+adb pull /sdcard/ui.xml ui.xml >/dev/null 2>&1 || adb shell cat /sdcard/ui.xml > ui.xml 2>/dev/null
+wc -c ui.xml 2>/dev/null || echo "no ui.xml"
+
+MISMATCH=""
+if [ -n "${EXPECT:-}" ]; then
+  if grep -qF "$EXPECT" ui.xml 2>/dev/null; then
+    echo "SCREEN OK: ظهر \"$EXPECT\""
+  else
+    MISMATCH=1
+    echo "SCREEN MISMATCH: المفروض يظهر \"$EXPECT\" — الشاشة اللي وصلها:"
+    grep -o 'text="[^"]*"' ui.xml 2>/dev/null | sed 's/text="//; s/"$//' | grep -v '^$' | head -25
+  fi
+fi
+
 echo "== focus"
 adb shell dumpsys window | grep -E "mCurrentFocus" | head -3
 echo "== crash buffer"
@@ -201,3 +217,5 @@ adb logcat -d -b crash | tail -80 | tee crash.txt
 adb logcat -d > logcat.txt
 echo "== process"
 adb shell ps -A | grep "$PKG" || echo "PROCESS NOT RUNNING"
+
+if [ -n "$MISMATCH" ]; then echo "RESULT: FAIL — المشي وقع على شاشة غير المتوقعة"; exit 1; fi

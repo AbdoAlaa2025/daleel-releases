@@ -19,6 +19,10 @@ on:
         description: 'خطوات مفصولة بـ ; — كل خطوة: "tap:نص" أو أمر adb خام'
         required: false
         default: ""
+      expect:
+        description: "نص لازم يظهر في الشاشة الأخيرة (تحقق إن المشي وصل للمكان الصح)"
+        required: false
+        default: ""
       api_level:
         description: "مستوى أندرويد"
         required: false
@@ -83,6 +87,7 @@ jobs:
           PKG: ${{ inputs.package_name }}
           ACT: ${{ inputs.launch_activity }}
           WALK: ${{ inputs.walk }}
+          EXPECT: ${{ inputs.expect }}
           ROTATION: ${{ inputs.rotation }}
         with:
           api-level: ${{ inputs.api_level }}
