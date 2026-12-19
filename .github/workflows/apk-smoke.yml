@@ -1,0 +1,120 @@
+name: apk-smoke
+
+# تجربة أي APK على محاكي أندرويد حقيقي (KVM) وتصوير الشاشات.
+# مدخلات: لينك APK عام + اسم الباكدج + المشوار اللي عايز تمشيه.
+on:
+  workflow_dispatch:
+    inputs:
+      apk_url:
+        description: "لينك مباشر وعام للـAPK"
+        required: true
+      package_name:
+        description: "اسم الباكدج (مثال com.aladdinadv.daleel)"
+        required: true
+      launch_activity:
+        description: "النشاط اللي يفتح (سيبه فاضي وهيتحدد لوحده)"
+        required: false
+        default: ""
+      walk:
+        description: 'خطوات مفصولة بـ ; — كل خطوة: "tap:نص" أو أمر adb خام'
+        required: false
+        default: ""
+      api_level:
+        description: "مستوى أندرويد"
+        required: false
+        default: "34"
+      label:
+        description: "اسم يميّز الـartifact"
+        required: false
+        default: "smoke"
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: نزّل الـAPK
+        env:
+          APK_URL: ${{ inputs.apk_url }}
+        run: |
+          curl -fsSL -o app.apk "$APK_URL"
+          ls -l app.apk
+          sha256sum app.apk | tee sha.txt
+
+      - name: محاكي + تثبيت + مشوار الشاشات
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          PKG: ${{ inputs.package_name }}
+          ACT: ${{ inputs.launch_activity }}
+          WALK: ${{ inputs.walk }}
+        with:
+          api-level: ${{ inputs.api_level }}
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect
+          script: |
+            set -u
+            shot() { adb shell screencap -p /sdcard/$1.png >/dev/null 2>&1; adb pull /sdcard/$1.png $1.png >/dev/null 2>&1; echo "shot $1"; }
+            tapText() {
+              adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+              adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1
+              B=$(python3 - "$1" <<'PY'
+            import sys,re,io
+            want=sys.argv[1]
+            try: s=io.open('/tmp/ui.xml',encoding='utf-8',errors='ignore').read()
+            except Exception: sys.exit(0)
+            for m in re.finditer(r'text="([^"]*)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', s):
+                if want and want in m.group(1):
+                    print((int(m.group(2))+int(m.group(4)))//2, (int(m.group(3))+int(m.group(5)))//2); break
+            PY
+            )
+              if [ -n "$B" ]; then adb shell input tap $B; echo "tap '$1' at $B"; else echo "NOT FOUND: $1"; fi
+            }
+            adb install -r app.apk
+            A="$ACT"
+            [ -z "$A" ] && A=$(adb shell cmd package resolve-activity --brief "$PKG" | tail -1 | tr -d '\r')
+            echo "activity: $A"
+            adb shell am start -W -n "$A"
+            sleep 10
+            shot 00-launch
+            i=1
+            echo "$WALK" | tr ';' '\n' | while read -r step; do
+              step=$(echo "$step" | sed 's/^ *//; s/ *$//')
+              [ -z "$step" ] && continue
+              case "$step" in
+                tap:*) tapText "${step#tap:}" ;;
+                *) adb shell $step ;;
+              esac
+              sleep 3
+              shot "$(printf %02d $i)-step"
+              i=$((i+1))
+            done
+            echo "== focus"; adb shell dumpsys window | grep -E "mCurrentFocus" | head -3
+            echo "== crash buffer"; adb logcat -d -b crash | tail -80 | tee crash.txt
+            adb logcat -d > logcat.txt
+            echo "== process"; adb shell ps -A | grep "$PKG" || echo "PROCESS NOT RUNNING"
+
+      - name: ارفع الأدلة
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.label }}-${{ github.run_number }}
+          path: |
+            *.png
+            logcat.txt
+            crash.txt
+            sha.txt
+          if-no-files-found: warn
