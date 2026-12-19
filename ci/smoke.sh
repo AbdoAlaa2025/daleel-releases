@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # تثبيت APK على المحاكي، فتحه، تمشية الشاشات، وتصوير كل شاشة.
 # المتغيرات: PKG (اسم الباكدج) · ACT (النشاط، اختياري) · WALK (خطوات مفصولة بـ ;)
+#            ROTATION (0 = portrait، 1 = landscape — افتراضي 0)
 #
 # شكل الخطوات في WALK:
 #   xy:X,Y         دوسة بإحداثيات الشاشة. دي الطريقة الأساسية، وبتشتغل مع
@@ -82,6 +83,31 @@ tap_text() {
   fi
 }
 
+# اتجاه الشاشة لازم يبقى ثابت قبل اللانش. لو الشاشة لفت بعد ما التطبيق فتح،
+# الأكتيفيتي بتتعاد وبيبان كأن التطبيق مات (شائع في الألعاب: onDestroy + SIGKILL).
+ROT="${ROTATION:-0}"
+for _ in $(seq 1 30); do
+  b=$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')
+  [ "$b" = "1" ] && break
+  sleep 2
+done
+adb shell settings put system accelerometer_rotation 0 < /dev/null >/dev/null 2>&1
+adb shell settings put system user_rotation "$ROT" < /dev/null >/dev/null 2>&1
+echo "rotation: $ROT"
+
+# استنى لحد ما التطبيق يرسم فعلًا: أول dump فيه عنصر تابع للباكدج، بحد أقصى 20 ثانية.
+wait_drawn() {
+  local t=0
+  while [ "$t" -lt 20 ]; do
+    dump_ui
+    if grep -q "package=\"$PKG\"" /tmp/ui.xml 2>/dev/null; then echo "drawn after ${t}s"; return 0; fi
+    sleep 2
+    t=$((t + 2))
+  done
+  echo "NOT DRAWN within 20s"
+  return 0
+}
+
 adb install -r app.apk || { echo "INSTALL FAILED"; exit 1; }
 
 A="${ACT:-}"
@@ -90,7 +116,10 @@ if [ -z "$A" ]; then
 fi
 echo "activity: $A"
 adb shell am start -W -n "$A"
+wait_drawn
 wait_idle
+# أول لقطة بعد ما الشاشة ترسم وتستقر، مش في أول ثانية (الصورة الفاضية كانت لقطة بدري)
+sleep 2
 shot 00-launch
 
 i=1
