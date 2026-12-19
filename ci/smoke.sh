@@ -52,23 +52,21 @@ try:
 except Exception:
     sys.exit(0)
 # كل عنصر <node ...> — بنقرا خصائصه ونشوف bounds
-for node in re.finditer(r'<node\b[^>]*>', s):
-    tag = node.group(0)
-    if not want:
-        continue
-    hit = False
-    for attr in ('text', 'content-desc', 'resource-id'):
+# الأولوية للنص الظاهر: العنصر اللي عليه النص هو اللي بيتداس، مش حاوية قبلها
+# (كان بياخد content-desc بتاع الأيقونة المصغّرة ويدوس في نص الشاشة)
+for attr in ('text', 'content-desc', 'resource-id'):
+    for node in re.finditer(r'<node\b[^>]*>', s):
+        tag = node.group(0)
+        if not want:
+            continue
         m = re.search(attr + r'="([^"]*)"', tag)
-        if m and want in m.group(1):
-            hit = True
-            break
-    if not hit:
-        continue
-    b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', tag)
-    if not b:
-        continue
-    print((int(b.group(1)) + int(b.group(3))) // 2, (int(b.group(2)) + int(b.group(4))) // 2)
-    break
+        if not m or want not in m.group(1):
+            continue
+        b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', tag)
+        if not b:
+            continue
+        print((int(b.group(1)) + int(b.group(3))) // 2, (int(b.group(2)) + int(b.group(4))) // 2)
+        raise SystemExit(0)
 PY
 
 # بيسحب جوه أول عنصر قابل للتمرير على الشاشة (ولا في نص الشاشة لو ملقاش)
