@@ -103,6 +103,42 @@ PY
   fi
 }
 
+# مطابقة النص بالظبط (مش substring) — «صدّر» في النافذة مش «صدّر نسخة احتياطية» في الصفحة
+tap_exact() {
+  dump_ui
+  local coords
+  coords=$(python3 - "$1" <<'PY2'
+import re, sys, io
+want = sys.argv[1]
+try:
+    s = io.open('/tmp/ui.xml', encoding='utf-8', errors='ignore').read()
+except Exception:
+    sys.exit(0)
+for node in re.finditer(r'<node\b[^>]*>', s):
+    tag = node.group(0)
+    hit = False
+    for attr in ('text', 'content-desc'):
+        m = re.search(attr + r'="([^"]*)"', tag)
+        if m and m.group(1).strip() == want:
+            hit = True
+            break
+    if not hit:
+        continue
+    b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', tag)
+    if not b:
+        continue
+    print((int(b.group(1)) + int(b.group(3))) // 2, (int(b.group(2)) + int(b.group(4))) // 2)
+    break
+PY2
+)
+  if [ -n "$coords" ]; then
+    adb shell input tap $coords < /dev/null
+    echo "tapeq '$1' at $coords"
+  else
+    echo "NOT FOUND (exact): $1"
+  fi
+}
+
 tap_text() {
   dump_ui
   local coords
@@ -160,6 +196,12 @@ wait_drawn() {
   return 0
 }
 
+# صلاحيات root (صورة google_apis بتقبلها) — محتاجينها نقرا ملف النسخة الاحتياطية من جوه التطبيق
+adb root < /dev/null >/dev/null 2>&1
+sleep 3
+adb wait-for-device < /dev/null >/dev/null 2>&1
+echo "whoami: $(adb shell id 2>/dev/null | tr -d '\r')"
+
 adb install -r app.apk || { echo "INSTALL FAILED"; exit 1; }
 
 A="${ACT:-}"
@@ -184,6 +226,7 @@ echo "${WALK:-}" | tr ';' '\n' | while read -r step; do
       adb shell input tap "${c%,*}" "${c#*,}" < /dev/null
       echo "tap xy $c"
       ;;
+    tapeq:*) tap_exact "${step#tapeq:}" ;;
     tap:*) tap_text "${step#tap:}" ;;
     scroll*) scroll_step ;;
     *) adb shell $step < /dev/null ;;
