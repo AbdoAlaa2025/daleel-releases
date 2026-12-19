@@ -93,7 +93,23 @@ for _ in $(seq 1 30); do
 done
 adb shell settings put system accelerometer_rotation 0 < /dev/null >/dev/null 2>&1
 adb shell settings put system user_rotation "$ROT" < /dev/null >/dev/null 2>&1
-echo "rotation: $ROT"
+
+# الأمر بيتنفذ فورًا بس اللف نفسه بياخد وقت. لو التطبيق فتح والشاشة لسه
+# بالاتجاه القديم، الأكتيفيتي بتتعاد وبيبان كأن التطبيق مات. فبنتأكد إن اللف
+# اتطبق فعلًا قبل اللانش: ROTATION_90 لـlandscape، ROTATION_0 لـportrait.
+want="ROTATION_0"
+[ "$ROT" = "1" ] && want="ROTATION_90"
+got=""
+for _ in 1 2 3; do
+  got=$(adb shell dumpsys display 2>/dev/null | grep -m1 -o 'ROTATION_[0-9]*' | head -1 | tr -d '\r')
+  [ "$got" = "$want" ] && break
+  sleep 1
+done
+if [ "$got" = "$want" ]; then
+  echo "rotation: $ROT ($got) ✔"
+else
+  echo "ROTATION FAILED: مطلوب $want وطلع ${got:-<فاضي>} — اللانش هيكمل بالاتجاه الغلط"
+fi
 
 # استنى لحد ما التطبيق يرسم فعلًا: أول dump فيه عنصر تابع للباكدج، بحد أقصى 20 ثانية.
 wait_drawn() {
