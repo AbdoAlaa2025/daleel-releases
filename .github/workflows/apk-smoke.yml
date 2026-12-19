@@ -102,4 +102,5 @@ jobs:
             logcat.txt
             crash.txt
             sha.txt
+            ui.xml
           if-no-files-found: warn
