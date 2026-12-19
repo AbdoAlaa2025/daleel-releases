@@ -10,12 +10,12 @@ shot() {
 }
 
 tap_text() {
-  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+  adb shell uiautomator dump /sdcard/ui.xml < /dev/null >/dev/null 2>&1
   adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1
   local coords
   coords=$(python3 /tmp/find_text.py "$1" 2>/dev/null)
   if [ -n "$coords" ]; then
-    adb shell input tap $coords
+    adb shell input tap $coords < /dev/null
     echo "tap '$1' at $coords"
   else
     echo "NOT FOUND: $1"
@@ -52,7 +52,7 @@ echo "${WALK:-}" | tr ';' '\n' | while read -r step; do
   [ -z "$step" ] && continue
   case "$step" in
     tap:*) tap_text "${step#tap:}" ;;
-    *) adb shell $step ;;
+    *) adb shell $step < /dev/null ;;
   esac
   sleep 3
   shot "$(printf '%02d' "$i")-step"
