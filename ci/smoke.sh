@@ -1,6 +1,18 @@
 #!/usr/bin/env bash
 # تثبيت APK على المحاكي، فتحه، تمشية الشاشات، وتصوير كل شاشة.
 # المتغيرات: PKG (اسم الباكدج) · ACT (النشاط، اختياري) · WALK (خطوات مفصولة بـ ;)
+#
+# شكل الخطوات في WALK:
+#   xy:X,Y         دوسة بإحداثيات الشاشة. دي الطريقة الأساسية، وبتشتغل مع
+#                  شاشات Compose اللي مابتسيبش نص ظاهر في uiautomator.
+#                  مثال: xy:160,455
+#   tap:النص       دوسة على عنصر بالنص أو الوصف أو الـid. بتدوّر على text
+#                  و content-desc و resource-id، وبتاخد أول عنصر مطابق.
+#                  مثال: tap:التالي
+#   أي حاجة تانية   بتتنفذ كأمر adb shell خام.
+#                  مثال: pm grant com.example.app android.permission.POST_NOTIFICATIONS
+#
+# بعد كل خطوة بنستنى الشاشة تهدى (بحد أقصى 20 ثانية) وبعدين بنصور.
 set -u
 
 shot() {
@@ -9,9 +21,57 @@ shot() {
   echo "shot $1"
 }
 
-tap_text() {
+dump_ui() {
   adb shell uiautomator dump /sdcard/ui.xml < /dev/null >/dev/null 2>&1
   adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1
+}
+
+# استنى لحد ما الشاشة تهدى: مرتين ورا بعض نفس الـdump، بحد أقصى 20 ثانية.
+wait_idle() {
+  local prev="" cur="" t=0
+  sleep 1
+  while [ "$t" -lt 20 ]; do
+    dump_ui
+    cur=$(md5sum /tmp/ui.xml 2>/dev/null | awk '{print $1}')
+    if [ -n "$cur" ] && [ "$cur" = "$prev" ]; then return 0; fi
+    prev="$cur"
+    sleep 2
+    t=$((t + 2))
+  done
+  return 0
+}
+
+# بيدوّر على أول عنصر فيه النص المطلوب في text أو content-desc أو resource-id
+# ويطبع "x y" وسط العنصر.
+cat > /tmp/find_text.py <<'PY'
+import re, sys, io
+want = sys.argv[1]
+try:
+    s = io.open('/tmp/ui.xml', encoding='utf-8', errors='ignore').read()
+except Exception:
+    sys.exit(0)
+# كل عنصر <node ...> — بنقرا خصائصه ونشوف bounds
+for node in re.finditer(r'<node\b[^>]*>', s):
+    tag = node.group(0)
+    if not want:
+        continue
+    hit = False
+    for attr in ('text', 'content-desc', 'resource-id'):
+        m = re.search(attr + r'="([^"]*)"', tag)
+        if m and want in m.group(1):
+            hit = True
+            break
+    if not hit:
+        continue
+    b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', tag)
+    if not b:
+        continue
+    print((int(b.group(1)) + int(b.group(3))) // 2, (int(b.group(2)) + int(b.group(4))) // 2)
+    break
+PY
+
+tap_text() {
+  dump_ui
   local coords
   coords=$(python3 /tmp/find_text.py "$1" 2>/dev/null)
   if [ -n "$coords" ]; then
@@ -22,19 +82,6 @@ tap_text() {
   fi
 }
 
-cat > /tmp/find_text.py <<'PY'
-import re, sys, io
-want = sys.argv[1]
-try:
-    s = io.open('/tmp/ui.xml', encoding='utf-8', errors='ignore').read()
-except Exception:
-    sys.exit(0)
-for m in re.finditer(r'text="([^"]*)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', s):
-    if want and want in m.group(1):
-        print((int(m.group(2)) + int(m.group(4))) // 2, (int(m.group(3)) + int(m.group(5))) // 2)
-        break
-PY
-
 adb install -r app.apk || { echo "INSTALL FAILED"; exit 1; }
 
 A="${ACT:-}"
@@ -43,7 +90,7 @@ if [ -z "$A" ]; then
 fi
 echo "activity: $A"
 adb shell am start -W -n "$A"
-sleep 10
+wait_idle
 shot 00-launch
 
 i=1
@@ -51,10 +98,15 @@ echo "${WALK:-}" | tr ';' '\n' | while read -r step; do
   step=$(echo "$step" | sed 's/^ *//; s/ *$//')
   [ -z "$step" ] && continue
   case "$step" in
+    xy:*)
+      c="${step#xy:}"
+      adb shell input tap "${c%,*}" "${c#*,}" < /dev/null
+      echo "tap xy $c"
+      ;;
     tap:*) tap_text "${step#tap:}" ;;
     *) adb shell $step < /dev/null ;;
   esac
-  sleep 3
+  wait_idle
   shot "$(printf '%02d' "$i")-step"
   i=$((i + 1))
 done
