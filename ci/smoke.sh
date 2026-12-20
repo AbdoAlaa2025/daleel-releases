@@ -224,6 +224,11 @@ echo "${WALK:-}" | tr ';' '\n' | while read -r step; do
       adb shell input tap "${c%,*}" "${c#*,}" < /dev/null
       echo "tap xy $c"
       ;;
+    sh64:*)
+      # سكربت shell كامل للجهاز، متشفّر base64 عشان المسافات والاقتباس ما يتكسروش
+      echo "${step#sh64:}" | base64 -d | adb shell sh < /dev/null
+      echo "sh64 ran"
+      ;;
     tapeq:*) tap_exact "${step#tapeq:}" ;;
     tap:*) tap_text "${step#tap:}" ;;
     scroll*) scroll_step ;;
