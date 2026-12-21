@@ -268,4 +268,13 @@ adb logcat -d > logcat.txt
 echo "== process"
 adb shell ps -A | grep "$PKG" || echo "PROCESS NOT RUNNING"
 
+# فحص أخطاء تحميل الكلاسات — أي VerifyError/NoClassDefFoundError/ClassNotFoundException يفشل الرن فورًا
+CLASSERR=$(grep -E 'VerifyError|NoClassDefFoundError|ClassNotFoundException' logcat.txt 2>/dev/null | head -5)
+if [ -n "$CLASSERR" ]; then
+  echo "== class load errors"
+  printf '%s\n' "$CLASSERR"
+  echo "RESULT: FAIL — خطأ تحميل كلاس (VerifyError/NoClassDefFound/ClassNotFound)"
+  exit 1
+fi
+
 if [ -n "$MISMATCH" ]; then echo "RESULT: FAIL — المشي وقع على شاشة غير المتوقعة"; exit 1; fi
