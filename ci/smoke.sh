@@ -269,7 +269,8 @@ echo "== process"
 adb shell ps -A | grep "$PKG" || echo "PROCESS NOT RUNNING"
 
 # فحص أخطاء تحميل الكلاسات — أي VerifyError/NoClassDefFoundError/ClassNotFoundException يفشل الرن فورًا
-CLASSERR=$(grep -E 'VerifyError|NoClassDefFoundError|ClassNotFoundException' logcat.txt 2>/dev/null | head -5)
+# مقيّد بتطبيقنا: أخطاء كلاسات النظام (Settings/SliceDataConverter) ضوضاء ومش بتخصنا
+CLASSERR=$( { grep -E 'VerifyError|NoClassDefFoundError' logcat.txt 2>/dev/null; grep -E "$PKG" logcat.txt 2>/dev/null | grep -E 'ClassNotFoundException|NoClassDefFoundError|VerifyError'; } | head -5 )
 if [ -n "$CLASSERR" ]; then
   echo "== class load errors"
   printf '%s\n' "$CLASSERR"
