@@ -200,7 +200,16 @@ sleep 3
 adb wait-for-device < /dev/null >/dev/null 2>&1
 echo "whoami: $(adb shell id 2>/dev/null | tr -d '\r')"
 
-adb install -r app.apk || { echo "INSTALL FAILED"; exit 1; }
+if [ -f app-prev.apk ]; then
+  echo "== upgrade test: install the older build first"
+  adb install -r app-prev.apk || { echo "PREV INSTALL FAILED"; exit 1; }
+  echo "before: $(adb shell dumpsys package "$PKG" | grep -m1 versionName | tr -d '\r')"
+  adb install -r app.apk || { echo "UPGRADE INSTALL FAILED — النسخة الجديدة مش بتتثبت فوق القديمة"; exit 1; }
+  echo "after: $(adb shell dumpsys package "$PKG" | grep -m1 versionName | tr -d '\r')"
+  echo "UPGRADE OK"
+else
+  adb install -r app.apk || { echo "INSTALL FAILED"; exit 1; }
+fi
 
 A="${ACT:-}"
 if [ -z "$A" ]; then
