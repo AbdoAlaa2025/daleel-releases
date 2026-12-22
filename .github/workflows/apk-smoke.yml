@@ -27,6 +27,10 @@ on:
         description: "مستوى أندرويد"
         required: false
         default: "34"
+      apk_url_prev:
+        description: "لينك نسخة أقدم — لو اتحط، الرن بيتأكد إن الجديدة بتتثبت فوقها"
+        required: false
+        default: ""
       label:
         description: "اسم يميّز الـartifact"
         required: false
@@ -76,10 +80,12 @@ jobs:
       - name: نزّل الـAPK
         env:
           APK_URL: ${{ inputs.apk_url }}
+          PREV_URL: ${{ inputs.apk_url_prev }}
         run: |
           curl -fsSL -o app.apk "$APK_URL"
           ls -l app.apk
           sha256sum app.apk | tee sha.txt
+          if [ -n "$PREV_URL" ]; then curl -fsSL -o app-prev.apk "$PREV_URL"; ls -l app-prev.apk; sha256sum app-prev.apk | tee -a sha.txt; fi
 
       - name: محاكي + تثبيت + مشوار الشاشات
         uses: reactivecircus/android-emulator-runner@v2
