@@ -232,12 +232,39 @@ echo "${WALK:-}" | tr ';' '\n' | while read -r step; do
     tapeq:*) tap_exact "${step#tapeq:}" ;;
     tap:*) tap_text "${step#tap:}" ;;
     scroll*) scroll_step ;;
+    screen:*)
+      # الانتقال لشاشة معيّنة لازم يبدأ من بارد: --es screen على أكتيفيتي شغالة
+      # مابتنقّلش، والشاشة بتفضل زي ما هي — وده بيدّي لقطات بتكدب.
+      adb shell am force-stop "$PKG" < /dev/null >/dev/null 2>&1
+      sleep 1
+      adb shell am start -n "$PKG/.MainActivity" --es screen "${step#screen:}" < /dev/null >/dev/null 2>&1
+      echo "screen ${step#screen:} (cold)"
+      ;;
+    am\ start*)
+      # نفس القاعدة لو الخطوة أمر am start خام
+      adb shell am force-stop "$PKG" < /dev/null >/dev/null 2>&1
+      sleep 1
+      adb shell $step < /dev/null
+      echo "am start (cold)"
+      ;;
     *) adb shell $step < /dev/null ;;
   esac
   wait_idle
   shot "$(printf '%02d' "$i")-step"
   i=$((i + 1))
 done
+
+# حارس اللقطات المكررة: لقطتين متطابقتين بالبكسل معناها الشاشة مامشيتش.
+# لقطة مكررة مش لقطة ناقصة — هي لقطة بتكدب، والرن بيفشل.
+DUPS=$(sha256sum [0-9][0-9]-*.png 2>/dev/null | awk '{print $1}' | sort | uniq -d)
+if [ -n "$DUPS" ]; then
+  echo "== duplicate screenshots (identical pixels)"
+  for d in $DUPS; do
+    echo "  $(sha256sum [0-9][0-9]-*.png | grep "^$d" | sed 's/^[0-9a-f]* *//' | tr '\n' ' ')"
+  done
+  echo "RESULT: FAIL — فيه لقطات متطابقة بالبكسل (خطوة مامشيتش)"
+  exit 1
+fi
 
 echo "== ui hierarchy"
 adb shell uiautomator dump /sdcard/ui.xml < /dev/null >/dev/null 2>&1
