@@ -224,10 +224,15 @@ sleep 2
 shot 00-launch
 
 i=1
+# خطوات مش بصرية (أوامر adb زي منح إذن) مش بتغيّر الشاشة، فلقطتها بتطلع نسخة من اللي قبلها.
+# بنسجّل أسماء لقطاتها عشان حارس «لقطتين متطابقتين» مايفشلش على خطوة مامشيتش أصلًا.
+: > skip-shots.txt
 echo "${WALK:-}" | tr ';' '\n' | while read -r step; do
   step=$(echo "$step" | sed 's/^ *//; s/ *$//')
   [ -z "$step" ] && continue
+  VIS=1
   case "$step" in
+    sh64:*) VIS=0 ;;
     xy:*)
       c="${step#xy:}"
       adb shell input tap "${c%,*}" "${c#*,}" < /dev/null
@@ -256,20 +261,27 @@ echo "${WALK:-}" | tr ';' '\n' | while read -r step; do
       adb shell $step < /dev/null
       echo "am start (cold)"
       ;;
-    *) adb shell $step < /dev/null ;;
+    *) VIS=0; adb shell $step < /dev/null ;;
   esac
   wait_idle
   shot "$(printf '%02d' "$i")-step"
+  [ "$VIS" = 0 ] && echo "$(printf '%02d' "$i")-step.png" >> skip-shots.txt
   i=$((i + 1))
 done
 
 # حارس اللقطات المكررة: لقطتين متطابقتين بالبكسل معناها الشاشة مامشيتش.
 # لقطة مكررة مش لقطة ناقصة — هي لقطة بتكدب، والرن بيفشل.
-DUPS=$(sha256sum [0-9][0-9]-*.png 2>/dev/null | awk '{print $1}' | sort | uniq -d)
+SHOTS=""
+for f in [0-9][0-9]-*.png; do
+  [ -e "$f" ] || continue
+  grep -qxF "$f" skip-shots.txt 2>/dev/null && continue
+  SHOTS="$SHOTS $f"
+done
+DUPS=$(sha256sum $SHOTS 2>/dev/null | awk '{print $1}' | sort | uniq -d)
 if [ -n "$DUPS" ]; then
   echo "== duplicate screenshots (identical pixels)"
   for d in $DUPS; do
-    echo "  $(sha256sum [0-9][0-9]-*.png | grep "^$d" | sed 's/^[0-9a-f]* *//' | tr '\n' ' ')"
+    echo "  $(sha256sum $SHOTS | grep "^$d" | sed 's/^[0-9a-f]* *//' | tr '\n' ' ')"
   done
   echo "RESULT: FAIL — فيه لقطات متطابقة بالبكسل (خطوة مامشيتش)"
   exit 1
