@@ -106,7 +106,9 @@ def find(ns, want):
             if nv == w:
                 tiers[0].append(n)
                 break
-            if nv.startswith(w) or w.startswith(nv):
+            # بس لو نص العنصر بيبدأ بالمطلوب. الاتجاه العكسي كان بيخلي تاب
+            # «العمليات» في الشريط تحت يطابق بلاطة «العمليات المتكررة».
+            if nv.startswith(w):
                 tiers[1].append(n)
                 break
             if w in nv:
