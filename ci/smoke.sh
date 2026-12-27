@@ -293,6 +293,8 @@ done
 SHOTS=""
 for f in [0-9][0-9]-*.png; do
   [ -e "$f" ] || continue
+  # 00-launch هي صورة الإقلاع نفسها: خطوة screen:<نفس الشاشة> بتطلع زيها بالظبط وده مش فشل.
+  [ "$f" = "00-launch.png" ] && continue
   grep -qxF "$f" skip-shots.txt 2>/dev/null && continue
   SHOTS="$SHOTS $f"
 done
