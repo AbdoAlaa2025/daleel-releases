@@ -237,7 +237,7 @@ echo "${WALK:-}" | tr ';' '\n' | while read -r step; do
     # محتاجينه لشاشة الدخول اللي بتقعد أقل من ثانية قبل ما تختفي.
     now:*)
       adb shell "${step#now:}" < /dev/null
-      NOW=1
+      NOW=1; VIS=0
       echo "now ${step#now:}"
       ;;
     sh64:*) VIS=0 ;;
