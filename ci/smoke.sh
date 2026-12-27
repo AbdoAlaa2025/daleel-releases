@@ -240,6 +240,13 @@ echo "${WALK:-}" | tr ';' '\n' | while read -r step; do
       NOW=1; VIS=0
       echo "now ${step#now:}"
       ;;
+    # pull:<مسار على الجهاز> = اسحب ملف للـworkspace عشان يطلع في الـartifact.
+    # screencap على الجهاز أسرع بكتير من exec-out، فبنستخدمه لشاشة بتختفي بسرعة.
+    pull:*)
+      adb pull "${step#pull:}" . < /dev/null >/dev/null 2>&1 || true
+      echo "pulled ${step#pull:}"
+      VIS=0
+      ;;
     sh64:*) VIS=0 ;;
     xy:*)
       c="${step#xy:}"
