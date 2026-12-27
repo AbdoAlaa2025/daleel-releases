@@ -148,6 +148,31 @@ def title_ok(ns, want):
     return False
 
 
+def on_subscreen(ns):
+    """هل إحنا جوه شاشة (فيها زرار رجوع فوق) مش على الشبكة؟"""
+    for n in ns:
+        if (n.get("text") or "").strip() == "رجوع" and n["b"][1] < 420:
+            return True
+    return False
+
+
+def ensure_grid():
+    """يرجّعنا لشبكة «المزيد» بشكل حتمي: رجوع من أي شاشة، وبعدها دوس على تاب «المزيد» اللي تحت."""
+    for _ in range(4):
+        ns = nodes()
+        if not on_subscreen(ns):
+            break
+        shell("input keyevent 4")
+        time.sleep(1.5)
+    ns = nodes()
+    cands = [n for n in ns if norm(n.get("text") or "") == norm("المزيد")]
+    if cands:
+        cands.sort(key=lambda n: n["b"][1])
+        tap_node(cands[-1])  # الأوطى = شريط التنقل تحت
+        time.sleep(2.5)
+    return not on_subscreen(nodes())
+
+
 def swipe_up():
     shell("input swipe 540 1500 540 700 220")
 
@@ -235,6 +260,9 @@ def main():
         found = None
         opened = False
         for attempt in range(3):
+            if attempt > 0:
+                ensure_grid()
+                scroll_top()
             ns = nodes()
             found = find(ns, tile)
             if found is None:
@@ -248,10 +276,7 @@ def main():
                 tap_node(found)
                 opened = True
                 break
-            log("retry %d: %s مش موجود في الشبكة — رجوع وبدأ من فوق" % (attempt + 1, tile))
-            shell("input keyevent 4")
-            time.sleep(1.5)
-            scroll_top()
+            log("retry %d: %s مش موجود في الشبكة — رجوع للشبكة وبدأ من فوق" % (attempt + 1, tile))
 
         if not opened:
             rec.update({"opened": False, "title_ok": False, "top_texts": [], "texts": []})
