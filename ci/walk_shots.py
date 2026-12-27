@@ -111,15 +111,13 @@ def find(ns, want):
             if w in nv:
                 tiers[2].append(n)
                 break
-    for k in (0, 1, 2):
+    for k in (0, 1):
         cand = tiers[k]
         if not cand:
             continue
-        if k == 2 and len(cand) > 1:
-            return None  # غامض: مش هدوس على بلاطة غلط
         cand.sort(key=lambda n: n["b"][1])
         return cand[0]
-    return None
+    return None  # مش هدوس على مطابقة جزئية: «بحث» مش «بحث بالصوت»
 
 
 def settle(max_s=12):
@@ -131,6 +129,23 @@ def settle(max_s=12):
         prev = x
         time.sleep(1.2)
     return parse(prev or "")
+
+
+def title_ok(ns, want):
+    """العنوان بيتقرا من الشريط العلوي بس (أول ٤٢٠ بكسل) وبالمطابقة مش بالاحتواء."""
+    if not want:
+        return False
+    w = norm(want)
+    for n in ns:
+        t = (n.get("text") or "").strip()
+        if not t or n["b"][1] >= 420:
+            continue
+        nt = norm(t)
+        if nt == "رجوع":
+            continue
+        if nt == w or nt.startswith(w):
+            return True
+    return False
 
 
 def swipe_up():
@@ -244,18 +259,34 @@ def main():
             log("MISS", tile)
             continue
 
-        ok, texts = False, []
-        t0 = time.time()
-        while time.time() - t0 < 16:
-            ns = settle(4)
-            texts = texts_of(ns)
-            if want_title and any(norm(want_title) in norm(t) for t in texts):
-                ok = True
+        ok, texts, ns = False, [], []
+        for attempt in range(3):
+            t0 = time.time()
+            while time.time() - t0 < 14:
+                ns = settle(4)
+                texts = texts_of(ns)
+                if title_ok(ns, want_title):
+                    ok = True
+                    break
+                if not want_title and len(texts) > 2:
+                    ok = True
+                    break
+                time.sleep(1.5)
+            if ok:
                 break
-            if not want_title and len(texts) > 2:
-                ok = True
-                break
+            log("title mismatch on %s (attempt %d) — رجوع ومحاولة تانية" % (tile, attempt + 1))
+            shell("input keyevent 4")
             time.sleep(1.5)
+            scroll_top()
+            n2 = None
+            for _ in range(18):
+                n2 = find(nodes(), tile)
+                if n2 is not None:
+                    break
+                swipe_up()
+            if n2 is None:
+                break
+            tap_node(n2)
         if not texts:
             texts = texts_of(nodes())
         top = [n.get("text") for n in ns if (n.get("text") or "").strip() and n["b"][1] < 420]
