@@ -292,6 +292,15 @@ def main():
         top = [n.get("text") for n in ns if (n.get("text") or "").strip() and n["b"][1] < 420]
         p = os.path.join(OUT, "%02d.png" % i)
         size = shot(p)
+        if s.get("scroll"):
+            # لقطة تانية بعد سكرول — للشاشات اللي فيها حاجة تحت الطية (زي تقويم الصرف)
+            for _ in range(int(s["scroll"])):
+                swipe_up()
+                time.sleep(0.7)
+            time.sleep(1.0)
+            p2 = os.path.join(OUT, "%02db.png" % i)
+            shot(p2)
+            rec["shot2"] = p2
         mean, bright = lum(p)
         rec.update({
             "opened": True,
