@@ -231,7 +231,15 @@ echo "${WALK:-}" | tr ';' '\n' | while read -r step; do
   step=$(echo "$step" | sed 's/^ *//; s/ *$//')
   [ -z "$step" ] && continue
   VIS=1
+  NOW=0
   case "$step" in
+    # now:<أمر> = نفّذ الأمر وصوّر على طول من غير ما تستنى الشاشة تهدى.
+    # محتاجينه لشاشة الدخول اللي بتقعد أقل من ثانية قبل ما تختفي.
+    now:*)
+      adb shell "${step#now:}" < /dev/null
+      NOW=1
+      echo "now ${step#now:}"
+      ;;
     sh64:*) VIS=0 ;;
     xy:*)
       c="${step#xy:}"
@@ -263,8 +271,12 @@ echo "${WALK:-}" | tr ';' '\n' | while read -r step; do
       ;;
     *) VIS=0; adb shell $step < /dev/null ;;
   esac
-  wait_idle
-  shot "$(printf '%02d' "$i")-step"
+  if [ "$NOW" = 1 ]; then
+    shot "$(printf '%02d' "$i")-step"
+  else
+    wait_idle
+    shot "$(printf '%02d' "$i")-step"
+  fi
   [ "$VIS" = 0 ] && echo "$(printf '%02d' "$i")-step.png" >> skip-shots.txt
   i=$((i + 1))
 done
