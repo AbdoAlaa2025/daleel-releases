@@ -18,6 +18,7 @@ PKG = os.environ.get("PKG", "com.aladdinadv.expensemanager")
 GROUP = os.environ.get("GROUP", "ci/groups/g1.json")
 OUT = os.environ.get("OUT", "shots")
 DEV = os.environ.get("DEV", "emulator-5554")
+SCREEN_H = int(os.environ.get("SCREEN_H", "1920"))
 ADB = ["adb", "-s", DEV]
 
 AR_DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789")
@@ -273,6 +274,17 @@ def main():
                     if found is not None:
                         break
             if found is not None:
+                # البلاطة ممكن تكون جزء منها تحت شريط التنقل، والدوسة على نصّها
+                # بتنزل على تاب الشريط بدل البلاطة. فبنزوّمها لفوق الأول.
+                for _ in range(4):
+                    if found["b"][3] < SCREEN_H - 175:
+                        break
+                    shell("input swipe 540 1300 540 1000 250")
+                    time.sleep(0.5)
+                    n2 = find(nodes(), tile)
+                    if n2 is None:
+                        break
+                    found = n2
                 tap_node(found)
                 opened = True
                 break
