@@ -211,6 +211,7 @@ def main():
     time.sleep(3)
     ns = settle(8)
     log("grid texts:", " | ".join(texts_of(ns)[:10]))
+    shot(os.path.join(OUT, "01-grid-top.png"))
 
     summary = []
     for i, s in enumerate(screens, 1):
