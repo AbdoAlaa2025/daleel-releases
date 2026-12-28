@@ -267,11 +267,17 @@ echo "${WALK:-}" | tr ';' '\n' | while read -r step; do
     waitnotif:*)
       want="${step#waitnotif:}"
       found=""
+      # dumpsys notification بيذكر التطبيق حتى من غير إشعار نازل، فبنستطلع الشريط نفسه
+      # ونشوف نص الإشعار في الـUI: ده الدليل الحقيقي إن الإشعار نزل.
       for k in $(seq 1 15); do
-        if adbq shell dumpsys notification --noredact 2>/dev/null | grep -q "$want"; then
-          found=1; echo "notification for $want ظهر (محاولة $k)"; break
+        adbq shell cmd statusbar expand-notifications < /dev/null >/dev/null 2>&1
+        sleep 3
+        dump_ui
+        if grep -q "$want" /tmp/ui.xml 2>/dev/null; then
+          found=1; echo "الإشعار ظهر في الشريط (محاولة $k)"; break
         fi
-        sleep 15
+        adbq shell cmd statusbar collapse < /dev/null >/dev/null 2>&1
+        sleep 10
       done
       [ -z "$found" ] && echo "NO NOTIFICATION for $want بعد 15 محاولة"
       echo "device time: $(adbq shell date 2>/dev/null | tr -d '\r')"
