@@ -262,6 +262,21 @@ echo "${WALK:-}" | tr ';' '\n' | while read -r step; do
       echo "${step#sh64:}" | base64 -d | adbq shell sh
       echo "sh64 ran"
       ;;
+    # waitnotif:<باكدج> = يستطلع dumpsys notification لحد ما إشعار التطبيق يظهر،
+    # وبعدين يفتح شريط الإشعارات ويصوّر. الاستطلاع بدل التخمين: لو مجاش خالص بيقول كده.
+    waitnotif:*)
+      want="${step#waitnotif:}"
+      found=""
+      for k in $(seq 1 15); do
+        if adbq shell dumpsys notification --noredact 2>/dev/null | grep -q "$want"; then
+          found=1; echo "notification for $want ظهر (محاولة $k)"; break
+        fi
+        sleep 15
+      done
+      [ -z "$found" ] && echo "NO NOTIFICATION for $want بعد 15 محاولة"
+      echo "device time: $(adbq shell date 2>/dev/null | tr -d '\r')"
+      adbq shell cmd statusbar expand-notifications < /dev/null >/dev/null 2>&1
+      ;;
     # scrollto:<نص> = ينزل بالشاشة لحد ما النص يظهر، وبعدين يدوس عليه.
     # عشان شبكة «المزيد» طويلة والفلينج بيعدّي بلاطات كاملة.
     scrollto:*)
