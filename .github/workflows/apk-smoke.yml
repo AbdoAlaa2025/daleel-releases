@@ -39,6 +39,10 @@ on:
         description: "اتجاه الشاشة: 0 = portrait (افتراضي) · 1 = landscape"
         required: false
         default: "0"
+      locale:
+        description: "لغة جهاز الاختبار، فاضي = لغة المحاكي الافتراضية (مثلاً ar-EG)"
+        required: false
+        default: ""
       emulator_gpu:
         description: "معالج الرسوم للمحاكي: swiftshader_indirect (الافتراضي) أو angle_indirect أو host"
         required: false
@@ -95,6 +99,7 @@ jobs:
           WALK: ${{ inputs.walk }}
           EXPECT: ${{ inputs.expect }}
           ROTATION: ${{ inputs.rotation }}
+          LOCALE: ${{ inputs.locale }}
         with:
           api-level: ${{ inputs.api_level }}
           target: google_apis
