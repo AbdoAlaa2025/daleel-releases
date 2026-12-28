@@ -101,7 +101,7 @@ jobs:
           arch: x86_64
           disable-animations: true
           emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -camera-back virtualscene -gpu ${{ inputs.emulator_gpu }}
-          script: timeout 700 bash ci/smoke.sh || echo "SMOKE SCRIPT TIMEOUT — الجولة اتقفلت بمهلة عشان الأدلة تترفع"
+          script: timeout 700 stdbuf -oL -eL bash ci/smoke.sh || echo "SMOKE SCRIPT TIMEOUT — الجولة اتقفلت بمهلة عشان الأدلة تترفع"
 
       - name: ارفع الأدلة
         if: always()
