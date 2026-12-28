@@ -262,6 +262,20 @@ echo "${WALK:-}" | tr ';' '\n' | while read -r step; do
       echo "${step#sh64:}" | base64 -d | adbq shell sh
       echo "sh64 ran"
       ;;
+    # scrollto:<نص> = ينزل بالشاشة لحد ما النص يظهر، وبعدين يدوس عليه.
+    # عشان شبكة «المزيد» طويلة والفلينج بيعدّي بلاطات كاملة.
+    scrollto:*)
+      want="${step#scrollto:}"
+      hit=""
+      for k in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
+        dump_ui
+        hit=$(python3 /tmp/find_text.py "$want" 2>/dev/null)
+        if [ -n "$hit" ]; then adbq shell input tap $hit < /dev/null; echo "scrollto '$want' at $hit (خطوة $k)"; break; fi
+        scroll_step > /dev/null
+        sleep 1
+      done
+      [ -z "$hit" ] && echo "NOT FOUND (scrollto): $want"
+      ;;
     tapeq:*) tap_exact "${step#tapeq:}" ;;
     tap:*) tap_text "${step#tap:}" ;;
     scroll*) scroll_step ;;
