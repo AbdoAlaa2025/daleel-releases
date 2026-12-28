@@ -281,8 +281,12 @@ echo "${WALK:-}" | tr ';' '\n' | while read -r step; do
       # مهم: adbq بتحوّل stdin لـ/dev/null، فالأنبوب القديم (base64 -d | adbq shell sh)
       # كان بيوصل فاضي والأمر ما كانش بيتنفّذ خالص. الحل: نفكّ التشفير هنا ونبعت النص
       # كوسيط واحد لـsh -c على الجهاز.
+      # adb بيوصل الوسايط كلمة واحدة ملزوقة، فـ"sh -c $SCRIPT" كان بيدّي sh -c الأمر الأول بس.
+      # الحل الآمن: نكتب السكربت في ملف ونرفعه ونشغّله — مفيش اقتباس يتكسر.
       SCRIPT=$(printf '%s' "${step#sh64:}" | base64 -d)
-      adbq shell sh -c "$SCRIPT" < /dev/null
+      printf '%s' "$SCRIPT" > /tmp/step.sh
+      adbq push /tmp/step.sh /data/local/tmp/step.sh < /dev/null >/dev/null 2>&1
+      adbq shell sh /data/local/tmp/step.sh < /dev/null
       echo "sh64 ran"
       ;;
     # waitnotif:<باكدج> = يستطلع dumpsys notification لحد ما إشعار التطبيق يظهر،
