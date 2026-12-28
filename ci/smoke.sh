@@ -16,15 +16,19 @@
 # بعد كل خطوة بنستنى الشاشة تهدى (بحد أقصى 20 ثانية) وبعدين بنصور.
 set -u
 
+# كل نداء adb ليه مهلة: uiautomator/screencap بيعملوا hang على الإيميوليتر
+# (ده اللي كان بيخلّي الجولة تعلّق لحد ما الـjob يتلغي بعد ١٥ دقيقة).
+adbq() { timeout 25 adb "$@" < /dev/null; }
+
 shot() {
-  adb shell screencap -p "/sdcard/$1.png" < /dev/null >/dev/null 2>&1
-  adb pull "/sdcard/$1.png" "$1.png" < /dev/null >/dev/null 2>&1
+  adbq shell screencap -p "/sdcard/$1.png" < /dev/null >/dev/null 2>&1
+  adbq pull "/sdcard/$1.png" "$1.png" < /dev/null >/dev/null 2>&1
   echo "shot $1"
 }
 
 dump_ui() {
-  adb shell uiautomator dump /sdcard/ui.xml < /dev/null >/dev/null 2>&1
-  adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1
+  adbq shell uiautomator dump /sdcard/ui.xml < /dev/null >/dev/null 2>&1
+  adbq pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1
 }
 
 # استنى لحد ما الشاشة تهدى: مرتين ورا بعض نفس الـdump، بحد أقصى 20 ثانية.
@@ -93,10 +97,10 @@ for node in re.finditer(r'<node\b[^>]*>', s):
 PY
 )
   if [ -n "$b" ]; then
-    adb shell input swipe $b 300 < /dev/null
+    adbq shell input swipe $b 300 < /dev/null
     echo "scroll $b"
   else
-    adb shell input swipe 160 500 160 200 300 < /dev/null
+    adbq shell input swipe 160 500 160 200 300 < /dev/null
     echo "scroll (fallback)"
   fi
 }
@@ -130,7 +134,7 @@ for node in re.finditer(r'<node\b[^>]*>', s):
 PY2
 )
   if [ -n "$coords" ]; then
-    adb shell input tap $coords < /dev/null
+    adbq shell input tap $coords < /dev/null
     echo "tapeq '$1' at $coords"
   else
     echo "NOT FOUND (exact): $1"
@@ -142,7 +146,7 @@ tap_text() {
   local coords
   coords=$(python3 /tmp/find_text.py "$1" 2>/dev/null)
   if [ -n "$coords" ]; then
-    adb shell input tap $coords < /dev/null
+    adbq shell input tap $coords < /dev/null
     echo "tap '$1' at $coords"
   else
     echo "NOT FOUND: $1"
@@ -153,16 +157,16 @@ tap_text() {
 # الأكتيفيتي بتتعاد وبيبان كأن التطبيق مات (شائع في الألعاب: onDestroy + SIGKILL).
 ROT="${ROTATION:-0}"
 for _ in $(seq 1 30); do
-  b=$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')
+  b=$(adbq shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')
   [ "$b" = "1" ] && break
   sleep 2
 done
 # دقة الشاشة الكاملة عشان اللقطات تتقري (320×640 كانت صغيرة أوي)
-adb shell wm size 1080x1920 < /dev/null >/dev/null 2>&1
-adb shell wm density 420 < /dev/null >/dev/null 2>&1
+adbq shell wm size 1080x1920 < /dev/null >/dev/null 2>&1
+adbq shell wm density 420 < /dev/null >/dev/null 2>&1
 
-adb shell settings put system accelerometer_rotation 0 < /dev/null >/dev/null 2>&1
-adb shell settings put system user_rotation "$ROT" < /dev/null >/dev/null 2>&1
+adbq shell settings put system accelerometer_rotation 0 < /dev/null >/dev/null 2>&1
+adbq shell settings put system user_rotation "$ROT" < /dev/null >/dev/null 2>&1
 
 # الأمر بيتنفذ فورًا بس اللف نفسه بياخد وقت. لو التطبيق فتح والشاشة لسه
 # بالاتجاه القديم، الأكتيفيتي بتتعاد وبيبان كأن التطبيق مات. فبنتأكد إن اللف
@@ -171,7 +175,7 @@ want="ROTATION_0"
 [ "$ROT" = "1" ] && want="ROTATION_90"
 got=""
 for _ in 1 2 3; do
-  got=$(adb shell dumpsys display 2>/dev/null | grep -m1 -o 'ROTATION_[0-9]*' | head -1 | tr -d '\r')
+  got=$(adbq shell dumpsys display 2>/dev/null | grep -m1 -o 'ROTATION_[0-9]*' | head -1 | tr -d '\r')
   [ "$got" = "$want" ] && break
   sleep 1
 done
@@ -195,28 +199,28 @@ wait_drawn() {
 }
 
 # صلاحيات root (صورة google_apis بتقبلها) — محتاجينها نقرا ملف النسخة الاحتياطية من جوه التطبيق
-adb root < /dev/null >/dev/null 2>&1
+adbq root < /dev/null >/dev/null 2>&1
 sleep 3
-adb wait-for-device < /dev/null >/dev/null 2>&1
-echo "whoami: $(adb shell id 2>/dev/null | tr -d '\r')"
+adbq wait-for-device < /dev/null >/dev/null 2>&1
+echo "whoami: $(adbq shell id 2>/dev/null | tr -d '\r')"
 
 if [ -f app-prev.apk ]; then
   echo "== upgrade test: install the older build first"
-  adb install -r app-prev.apk || { echo "PREV INSTALL FAILED"; exit 1; }
-  echo "before: $(adb shell dumpsys package "$PKG" | grep -m1 versionName | tr -d '\r')"
-  adb install -r app.apk || { echo "UPGRADE INSTALL FAILED — النسخة الجديدة مش بتتثبت فوق القديمة"; exit 1; }
-  echo "after: $(adb shell dumpsys package "$PKG" | grep -m1 versionName | tr -d '\r')"
+  adbq install -r app-prev.apk || { echo "PREV INSTALL FAILED"; exit 1; }
+  echo "before: $(adbq shell dumpsys package "$PKG" | grep -m1 versionName | tr -d '\r')"
+  adbq install -r app.apk || { echo "UPGRADE INSTALL FAILED — النسخة الجديدة مش بتتثبت فوق القديمة"; exit 1; }
+  echo "after: $(adbq shell dumpsys package "$PKG" | grep -m1 versionName | tr -d '\r')"
   echo "UPGRADE OK"
 else
-  adb install -r app.apk || { echo "INSTALL FAILED"; exit 1; }
+  adbq install -r app.apk || { echo "INSTALL FAILED"; exit 1; }
 fi
 
 A="${ACT:-}"
 if [ -z "$A" ]; then
-  A=$(adb shell cmd package resolve-activity --brief "$PKG" | tail -1 | tr -d '\r')
+  A=$(adbq shell cmd package resolve-activity --brief "$PKG" | tail -1 | tr -d '\r')
 fi
 echo "activity: $A"
-adb shell am start -W -n "$A"
+adbq shell am start -W -n "$A"
 wait_drawn
 wait_idle
 # أول لقطة بعد ما الشاشة ترسم وتستقر، مش في أول ثانية (الصورة الفاضية كانت لقطة بدري)
@@ -250,12 +254,12 @@ echo "${WALK:-}" | tr ';' '\n' | while read -r step; do
     sh64:*) VIS=0 ;;
     xy:*)
       c="${step#xy:}"
-      adb shell input tap "${c%,*}" "${c#*,}" < /dev/null
+      adbq shell input tap "${c%,*}" "${c#*,}" < /dev/null
       echo "tap xy $c"
       ;;
     sh64:*)
       # سكربت shell كامل للجهاز، متشفّر base64 عشان المسافات والاقتباس ما يتكسروش
-      echo "${step#sh64:}" | base64 -d | adb shell sh
+      echo "${step#sh64:}" | base64 -d | adbq shell sh
       echo "sh64 ran"
       ;;
     tapeq:*) tap_exact "${step#tapeq:}" ;;
@@ -264,19 +268,19 @@ echo "${WALK:-}" | tr ';' '\n' | while read -r step; do
     screen:*)
       # الانتقال لشاشة معيّنة لازم يبدأ من بارد: --es screen على أكتيفيتي شغالة
       # مابتنقّلش، والشاشة بتفضل زي ما هي — وده بيدّي لقطات بتكدب.
-      adb shell am force-stop "$PKG" < /dev/null >/dev/null 2>&1
+      adbq shell am force-stop "$PKG" < /dev/null >/dev/null 2>&1
       sleep 1
-      adb shell am start -n "$PKG/.MainActivity" --es screen "${step#screen:}" < /dev/null >/dev/null 2>&1
+      adbq shell am start -n "$PKG/.MainActivity" --es screen "${step#screen:}" < /dev/null >/dev/null 2>&1
       echo "screen ${step#screen:} (cold)"
       ;;
     am\ start*)
       # نفس القاعدة لو الخطوة أمر am start خام
-      adb shell am force-stop "$PKG" < /dev/null >/dev/null 2>&1
+      adbq shell am force-stop "$PKG" < /dev/null >/dev/null 2>&1
       sleep 1
-      adb shell $step < /dev/null
+      adbq shell $step < /dev/null
       echo "am start (cold)"
       ;;
-    *) VIS=0; adb shell $step < /dev/null ;;
+    *) VIS=0; adbq shell $step < /dev/null ;;
   esac
   if [ "$NOW" = 1 ]; then
     shot "$(printf '%02d' "$i")-step"
@@ -309,13 +313,13 @@ if [ -n "$DUPS" ]; then
 fi
 
 echo "== ui hierarchy"
-adb shell uiautomator dump /sdcard/ui.xml < /dev/null >/dev/null 2>&1
-adb pull /sdcard/ui.xml ui.xml >/dev/null 2>&1 || adb shell cat /sdcard/ui.xml > ui.xml 2>/dev/null
+adbq shell uiautomator dump /sdcard/ui.xml < /dev/null >/dev/null 2>&1
+adbq pull /sdcard/ui.xml ui.xml >/dev/null 2>&1 || adbq shell cat /sdcard/ui.xml > ui.xml 2>/dev/null
 wc -c ui.xml 2>/dev/null || echo "no ui.xml"
 
 echo "== ui hierarchy"
-adb shell uiautomator dump /sdcard/ui.xml < /dev/null >/dev/null 2>&1
-adb pull /sdcard/ui.xml ui.xml >/dev/null 2>&1 || adb shell cat /sdcard/ui.xml > ui.xml 2>/dev/null
+adbq shell uiautomator dump /sdcard/ui.xml < /dev/null >/dev/null 2>&1
+adbq pull /sdcard/ui.xml ui.xml >/dev/null 2>&1 || adbq shell cat /sdcard/ui.xml > ui.xml 2>/dev/null
 wc -c ui.xml 2>/dev/null || echo "no ui.xml"
 
 MISMATCH=""
@@ -330,12 +334,12 @@ if [ -n "${EXPECT:-}" ]; then
 fi
 
 echo "== focus"
-adb shell dumpsys window | grep -E "mCurrentFocus" | head -3
+adbq shell dumpsys window | grep -E "mCurrentFocus" | head -3
 echo "== crash buffer"
-adb logcat -d -b crash | tail -80 | tee crash.txt
-adb logcat -d > logcat.txt
+adbq logcat -d -b crash | tail -80 | tee crash.txt
+adbq logcat -d > logcat.txt
 echo "== process"
-adb shell ps -A | grep "$PKG" || echo "PROCESS NOT RUNNING"
+adbq shell ps -A | grep "$PKG" || echo "PROCESS NOT RUNNING"
 
 # فحص أخطاء تحميل الكلاسات — أي VerifyError/NoClassDefFoundError/ClassNotFoundException يفشل الرن فورًا
 # مقيّد بتطبيقنا: أخطاء كلاسات النظام (Settings/SliceDataConverter) ضوضاء ومش بتخصنا
