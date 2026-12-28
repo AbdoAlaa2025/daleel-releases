@@ -110,6 +110,9 @@ jobs:
           name: ${{ inputs.label }}-${{ github.run_number }}
           path: |
             *.png
+            *.pdf
+            *.csv
+            *.xlsx
             logcat.txt
             crash.txt
             sha.txt
