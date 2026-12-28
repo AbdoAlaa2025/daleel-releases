@@ -277,8 +277,12 @@ echo "${WALK:-}" | tr ';' '\n' | while read -r step; do
       echo "tap xy $c"
       ;;
     sh64:*)
-      # سكربت shell كامل للجهاز، متشفّر base64 عشان المسافات والاقتباس ما يتكسروش
-      echo "${step#sh64:}" | base64 -d | adbq shell sh
+      # سكربت shell كامل للجهاز، متشفّر base64 عشان المسافات والاقتباس ما يتكسروش.
+      # مهم: adbq بتحوّل stdin لـ/dev/null، فالأنبوب القديم (base64 -d | adbq shell sh)
+      # كان بيوصل فاضي والأمر ما كانش بيتنفّذ خالص. الحل: نفكّ التشفير هنا ونبعت النص
+      # كوسيط واحد لـsh -c على الجهاز.
+      SCRIPT=$(printf '%s' "${step#sh64:}" | base64 -d)
+      adbq shell sh -c "$SCRIPT" < /dev/null
       echo "sh64 ran"
       ;;
     # waitnotif:<باكدج> = يستطلع dumpsys notification لحد ما إشعار التطبيق يظهر،
