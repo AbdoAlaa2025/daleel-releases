@@ -165,25 +165,6 @@ done
 adbq shell wm size 1080x1920 < /dev/null >/dev/null 2>&1
 adbq shell wm density 420 < /dev/null >/dev/null 2>&1
 
-# LOCALE: لو المطلوب نختبر على جهاز بلغة معيّنة (مثلاً ar-EG)، بنغيّر لغة النظام
-# ونعيد تشغيل الـzygote (أسرع من reboot كامل) وبعدين نستنى النظام يرجع.
-if [ -n "${LOCALE:-}" ]; then
-  echo "== locale: $LOCALE"
-  adbq shell settings put system system_locales "$LOCALE" < /dev/null >/dev/null 2>&1
-  adbq shell setprop persist.sys.locale "$LOCALE" < /dev/null >/dev/null 2>&1
-  adbq shell setprop persist.sys.language "${LOCALE%%-*}" < /dev/null >/dev/null 2>&1
-  adbq shell setprop persist.sys.country "${LOCALE##*-}" < /dev/null >/dev/null 2>&1
-  adbq shell setprop ctl.restart zygote < /dev/null >/dev/null 2>&1
-  sleep 5
-  adbq wait-for-device < /dev/null >/dev/null 2>&1
-  for _ in $(seq 1 30); do
-    b2=$(adbq shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')
-    [ "$b2" = "1" ] && break
-    sleep 2
-  done
-  echo "locale now: $(adbq shell getprop persist.sys.locale 2>/dev/null | tr -d '\r')"
-fi
-
 adbq shell settings put system accelerometer_rotation 0 < /dev/null >/dev/null 2>&1
 adbq shell settings put system user_rotation "$ROT" < /dev/null >/dev/null 2>&1
 
@@ -222,6 +203,25 @@ adbq root < /dev/null >/dev/null 2>&1
 sleep 3
 adbq wait-for-device < /dev/null >/dev/null 2>&1
 echo "whoami: $(adbq shell id 2>/dev/null | tr -d '\r')"
+# LOCALE: لو المطلوب نختبر على جهاز بلغة معيّنة (مثلاً ar-EG)، بنغيّر لغة النظام
+# ونعيد تشغيل الـzygote (أسرع من reboot كامل) وبعدين نستنى النظام يرجع.
+if [ -n "${LOCALE:-}" ]; then
+  echo "== locale: $LOCALE"
+  adbq shell settings put system system_locales "$LOCALE" < /dev/null >/dev/null 2>&1
+  adbq shell setprop persist.sys.locale "$LOCALE" < /dev/null >/dev/null 2>&1
+  adbq shell setprop persist.sys.language "${LOCALE%%-*}" < /dev/null >/dev/null 2>&1
+  adbq shell setprop persist.sys.country "${LOCALE##*-}" < /dev/null >/dev/null 2>&1
+  adbq shell setprop ctl.restart zygote < /dev/null >/dev/null 2>&1
+  sleep 5
+  adbq wait-for-device < /dev/null >/dev/null 2>&1
+  for _ in $(seq 1 30); do
+    b2=$(adbq shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')
+    [ "$b2" = "1" ] && break
+    sleep 2
+  done
+  echo "locale now: $(adbq shell getprop persist.sys.locale 2>/dev/null | tr -d '\r')"
+fi
+
 
 if [ -f app-prev.apk ]; then
   echo "== upgrade test: install the older build first"
