@@ -80,11 +80,11 @@ sleep 2
 shot after_upgrade_tasks
 
 echo "== 4c) تفاصيل مهمة قديمة (repeat فاضي — لازم تفتح عادي)"
-tap_text "UpgradeTest1"
+tap_text "UpgradeTest2"
 sleep 4
 shot task_detail_old
 
-echo "== 4d) نافذة التعديل: خيار التكرار"
+echo "== 4d) نافذة تعديل المهمة: خيار التكرار (من شاشة التفاصيل)"
 tap_text "تعديل"
 sleep 3
 shot task_edit_repeat
@@ -92,6 +92,7 @@ tap_text "التكرار"
 sleep 2
 shot repeat_menu
 adb shell input keyevent 4 >/dev/null 2>&1 || true
+sleep 1
 
 echo "== 4e) مهمة متكررة: نقفلها ونشوف الجديدة"
 adb shell am force-stop "$PKG"; sleep 1
@@ -116,7 +117,9 @@ adb shell am force-stop "$PKG"; sleep 1
 adb shell am start -n "$PKG/.MainActivity" --es screen tasks >/dev/null
 sleep 5
 tap_text "مش دلوقتي"
-sleep 2
+sleep 1
+tap_text "مكتمل"
+sleep 3
 shot list_after_recurring
 adb shell am force-stop "$PKG"; sleep 2
 
