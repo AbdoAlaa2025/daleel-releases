@@ -150,9 +150,9 @@ for s in home sections library settings chat history tasks notes backup shopping
   adb pull /sdcard/nav.xml "nav_$s.xml" >/dev/null 2>&1
   # الـdump بيفشل أحيانًا وهو لسه بيرسم — محاولة تانية قبل ما نحكم
   tries=0
-  while ! grep -q "<node" "nav_$s.xml" 2>/dev/null && [ $tries -lt 3 ]; do
-    tries=$((tries+1)); sleep 3
-    adb shell uiautomator dump /sdcard/nav.xml >/dev/null 2>&1
+  while ! grep -q "<node" "nav_$s.xml" 2>/dev/null && [ $tries -lt 4 ]; do
+    tries=$((tries+1)); sleep 5
+    timeout 25 adb shell uiautomator dump --compressed /sdcard/nav.xml >/dev/null 2>&1 || timeout 25 adb shell uiautomator dump /sdcard/nav.xml >/dev/null 2>&1
     adb pull /sdcard/nav.xml "nav_$s.xml" >/dev/null 2>&1
   done
   python3 ci/nav_check.py "nav_$s.xml" "$s" >> nav_report.txt 2>&1 || true
