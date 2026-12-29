@@ -10,9 +10,11 @@ if mode == "insert":
     print("user_version_before", ver)
     print("cols_before", cols)
     for i in range(1, 6):
+        # UpgradeTest2 بموعد بكرة — عشان مسار التكرار يبقى قابل للاختبار
+        due = int((__import__("time").time() + 86400) * 1000) if i == 2 else 0
         c.execute(
             "INSERT INTO tasks (title,notes,due,priority,status,category,parent) VALUES (?,?,?,?,?,?,?)",
-            ("UpgradeTest%d" % i, "", 0, "medium", "new", "", ""),
+            ("UpgradeTest%d" % i, "", due, "medium", "new", "", ""),
         )
     c.commit()
     print("tasks_after_insert", c.execute("SELECT count(*) FROM tasks").fetchone()[0])
