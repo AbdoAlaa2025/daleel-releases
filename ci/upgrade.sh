@@ -74,6 +74,9 @@ echo "== 4b) لستة المهام (٥ مهام قديمة بعد الترقية
 adb shell am force-stop "$PKG"; sleep 1
 adb shell am start -n "$PKG/.MainActivity" --es screen tasks >/dev/null
 sleep 6
+# دايلوج إذن الإشعارات بيغطي الشاشة ويبوّظ الدوسات اللي بعده
+tap_text "مش دلوقتي"
+sleep 2
 shot after_upgrade_tasks
 
 echo "== 4c) تفاصيل مهمة قديمة (repeat فاضي — لازم تفتح عادي)"
@@ -108,6 +111,13 @@ shot recurring_before_done
 tap_text "تم"
 sleep 4
 shot recurring_after_done
+# اللستة بعد الإغلاق: القديمة مكتملة والنسخة الجديدة جنبها
+adb shell am force-stop "$PKG"; sleep 1
+adb shell am start -n "$PKG/.MainActivity" --es screen tasks >/dev/null
+sleep 5
+tap_text "مش دلوقتي"
+sleep 2
+shot list_after_recurring
 adb shell am force-stop "$PKG"; sleep 2
 
 echo "== 5) فحص القاعدة بعد الترقية"
