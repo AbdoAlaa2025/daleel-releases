@@ -125,6 +125,9 @@ shot list_after_recurring
 for i in 1 2 3 4; do adb shell input swipe 540 1600 540 500 250; sleep 1; done
 sleep 2
 shot list_bottom
+# الرئيسية: قسم البلاغات لازم يبان
+adb shell am start -n "$PKG/.MainActivity" --es screen home >/dev/null; sleep 4
+shot home_reports
 adb shell am force-stop "$PKG"; sleep 2
 
 echo "== 5) فحص القاعدة بعد الترقية"
