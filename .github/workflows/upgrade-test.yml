@@ -63,8 +63,17 @@ jobs:
         if: always()
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq tesseract-ocr tesseract-ocr-ara
+          sudo apt-get install -y -qq tesseract-ocr
           pip3 install --quiet pillow
+          # موديل tessdata_best مش اللي بيجي مع apt: موديل apt أضعف بكتير في العربي،
+          # ولما استخدمناه الشاشات السليمة كانت بتفشل. المعايرة كلها اتعملت على best،
+          # فلازم التشغيل يستخدم نفس الموديل وإلا الأرقام مش قابلة للمقارنة.
+          mkdir -p "$RUNNER_TEMP/tessdata"
+          for L in ara eng; do
+            curl -fsSL -o "$RUNNER_TEMP/tessdata/$L.traineddata" "https://github.com/tesseract-ocr/tessdata_best/raw/main/$L.traineddata"
+          done
+          export TESSDATA_PREFIX="$RUNNER_TEMP/tessdata"
+          echo "tessdata: $TESSDATA_PREFIX (ara $(stat -c%s "$TESSDATA_PREFIX/ara.traineddata") bytes)"
           rc=0
           for s in $(python3 ci/ocr_check.py --list); do
             python3 ci/ocr_check.py "nav_$s.png" "$s" "nav_$s.xml" || rc=1
