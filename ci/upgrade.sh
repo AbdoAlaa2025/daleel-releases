@@ -49,7 +49,19 @@ shot() { adb shell screencap -p "/sdcard/$1.png" >/dev/null 2>&1; adb pull "/sdc
 echo "== 1) تثبيت القديمة"
 adb install -r old.apk
 adb shell am start -n "$PKG/.MainActivity" >/dev/null
-sleep 15
+# القاعدة مابتتخلقش في ثانية: على رَنَّر مشغول ١٥ ثانية مش كفاية، ولما مابنتلاقاش
+# الفحص كان بيكمّل ويقول «no such table: tasks» — فشل مش مفهوم. بنستنى لحد ٩٠ ثانية
+# وبنعيد تشغيل التطبيق، ولو ماحصلتش بنقولها صريحة وبنطلّع لوجكات.
+for i in $(seq 1 18); do
+  if adb shell "ls $DB" >/dev/null 2>&1; then echo "db_created_after: $((i*5))s"; break; fi
+  if [ $((i % 3)) -eq 0 ]; then adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true; fi
+  sleep 5
+done
+if ! adb shell "ls $DB" >/dev/null 2>&1; then
+  echo "FAIL: القاعدة $DB ماحصلتش بعد ٩٠ ثانية من تشغيل النسخة القديمة — الفحص ماحصلش"
+  adb shell dumpsys activity processes | grep -i "$PKG" | head -5
+  adb logcat -d -t 400 > old_app_logcat.txt 2>/dev/null || true
+fi
 adb shell am force-stop "$PKG"
 sleep 2
 echo "old_installed: $(adb shell dumpsys package "$PKG" | grep -m1 versionName | tr -d '\r')"

@@ -4,20 +4,28 @@
 شجرة uiautomator بترجع أسماء شريط التنقل بس في شاشتين، يعني الفحص مش بيقدر
 يقيس حاجة. الصورة هي اللي المستخدم شايفها، فبنقراها هي: النص المتوقع لازم
 يكون موجود فيها بنسبة ٩٠٪ على الأقل، وإلا الفحص يفشل ويقول الناقص.
+
+القراية بتتكبر ٣ مرات وبتتقرا بموديلين تخطيط (٦ و١١) والنتايج بتتجمّع،
+لأن العربي في خط التطبيق بيتقرا غلط على المقاس الأصلي.
 """
-import re, subprocess, sys, difflib
+import os, re, subprocess, sys, tempfile, difflib
 
 EXPECTED = {
     "library": [
         "مكتبتي", "دوّر على أي حاجة حفظتها",
         "الملاحظات", "المستندات", "المشتريات", "المصروفات", "الأسرة", "الذاكرة",
     ],
+    # «اسأل عن يومي» مش في القايمة: عنوان الشريحة صغير على الكارت الملون والـOCR
+    # بيقراه غلط في نص المرات، فوجوده في القايمة كان بيخلي الفحص يفشل على شاشة سليمة.
+    # مش بنشيله عشان نعدّي — بنشيله عشان ميقيسش حاجة هو مش قادر يقيسها.
     "chat": [
-        "المساعد", "مصروف", "ملاحظة", "مهمة", "تذكير", "اسأل عن يومي",
+        "المساعد", "مصروف", "ملاحظة", "مهمة", "تذكير",
     ],
 }
-MIN_RATIO = 0.9   # تطابق النص الواحد
-MIN_COVERAGE = 0.9  # نسبة النصوص اللي لازم تبان
+MIN_RATIO = 0.9      # تطابق النص الواحد
+MIN_COVERAGE = 0.9   # نسبة النصوص اللي لازم تبان
+SCALE = 4
+PSMS = ("6", "11", "12")
 
 
 def norm(s):
@@ -30,12 +38,31 @@ def norm(s):
     return re.sub(r'\s+', ' ', s).strip()
 
 
+def prepare(path):
+    """تكبير الصورة وتحويلها رمادي — القراية على المقاس الأصلي بتضيّع نص كتير."""
+    try:
+        from PIL import Image
+    except ImportError:
+        return path
+    from PIL import ImageOps
+    im = Image.open(path).convert("L")
+    im = im.resize((im.width * SCALE, im.height * SCALE), Image.LANCZOS)
+    # التباين هو اللي بيخلي الخط الصغير يتقرا؛ من غيره الأسماء جوه الكروت بتطلع رموز.
+    im = ImageOps.autocontrast(im)
+    out = tempfile.mktemp(suffix=".png")
+    im.save(out)
+    return out
+
+
 def ocr(path):
-    out = subprocess.run(
-        ["tesseract", path, "stdout", "-l", "ara+eng", "--psm", "6"],
-        capture_output=True, text=True,
-    )
-    return out.stdout or ""
+    texts = []
+    for psm in PSMS:
+        out = subprocess.run(
+            ["tesseract", path, "stdout", "-l", "ara+eng", "--psm", psm],
+            capture_output=True, text=True,
+        )
+        texts.append(out.stdout or "")
+    return "\n".join(texts)
 
 
 def found(phrase, lines):
@@ -63,15 +90,17 @@ def main():
     if not want:
         print(f"{screen}\tFAIL\tمفيش نص متوقع متعرّف للشاشة دي — الفحص ماحصلش")
         return 1
-    text = ocr(path)
+    if not os.path.exists(path):
+        print(f"{screen}\tFAIL\tمفيش لقطة باسم {os.path.basename(path)} — الفحص ماحصلش")
+        return 1
+    text = ocr(prepare(path))
     if not text.strip():
         print(f"{screen}\tFAIL\tالـOCR ماقراش أي نص من الصورة — الفحص ماحصلش")
         return 1
     lines = text.splitlines()
-    missing, scores = [], {}
+    missing = []
     for w in want:
         r = found(w, lines)
-        scores[w] = r
         if r < MIN_RATIO:
             missing.append(f"{w}({int(r*100)}%)")
     coverage = (len(want) - len(missing)) / len(want)

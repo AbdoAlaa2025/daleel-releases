@@ -59,9 +59,12 @@ jobs:
 
       - name: فحص النص في اللقطات (OCR)
         # الشجرة مابتقراش في شاشتين، فبنفحص اللي المستخدم شايفه في الصورة نفسها.
+        # always: لو خطوة المحاكي فشلت، اللقطات بتكون موجودة والفحص لازم يقراها مش يتخطاها.
+        if: always()
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq tesseract-ocr tesseract-ocr-ara
+          pip3 install --quiet pillow
           rc=0
           for s in library chat; do
             python3 ci/ocr_check.py "nav_$s.png" "$s" || rc=1
