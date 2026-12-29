@@ -20,6 +20,9 @@ def main():
     path, screen = sys.argv[1], sys.argv[2]
     xml = io.open(path, encoding="utf-8", errors="ignore").read()
     ns = nodes(xml)
+    if not ns:
+        print(f"{screen}\tFAIL\tالـdump فاضي — مفيش عناصر، يعني الفحص ماحصلش")
+        return 1
     labels = [n for n in ns if n[0].strip() in NAV_LABELS]
     if not labels:
         print(f"{screen}\tSKIP\tمفيش شريط تنقل")
