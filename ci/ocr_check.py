@@ -97,21 +97,29 @@ def ocr(path):
 
 
 def found(phrase, lines):
+    """(نسبة الشبه, مطابقة تامة؟)
+
+    التجميع بياخد الأفضل: النص بيتجمع من كل القرايات (عادية ومعكوسة × ٣ موديلات)،
+    والنص المتوقع بيتطابق لو ظهر في أي واحدة منهم — مش لازم يظهر في كلهم.
+    لكن المطابقة نفسها لازم تكون **حرفية** على النص المطبَّع (تشكيل وتطويل وأشكال
+    الألف/الياء/التاء المربوطة والأرقام بتتطبّع). «قريب منه» مش مطابقة: النسبة
+    بتتطبع في التقرير وبس، ولو مفيش تطابق تام العنصر بيتحسب ناقص.
+    """
     p = norm(phrase).replace(" ", "")
     if not p:
-        return 1.0
+        return 1.0, True
     best = 0.0
     joined = [norm(l).replace(" ", "") for l in lines if norm(l)]
     for i, l in enumerate(joined):
         if p in l:
-            return 1.0
+            return 1.0, True
         best = max(best, difflib.SequenceMatcher(None, p, l).ratio())
         if i + 1 < len(joined):
             two = l + joined[i + 1]
             if p in two:
-                return 1.0
+                return 1.0, True
             best = max(best, difflib.SequenceMatcher(None, p, two).ratio())
-    return best
+    return best, False
 
 
 def in_tree(phrase, xml_path):
@@ -150,9 +158,9 @@ def main():
 
     missing = []
     for w in hard:
-        r = found(w, lines)
-        if r < MIN_RATIO:
-            missing.append(f"{w}({int(r*100)}%)")
+        r, exact = found(w, lines)
+        if not exact:
+            missing.append(f"{w}(قريب {int(r*100)}% مش مطابق)")
     coverage = (len(hard) - len(missing)) / len(hard)
     verdict = "PASS" if coverage >= MIN_COVERAGE else "FAIL"
     detail = f"coverage={int(coverage*100)}% ({len(hard)-len(missing)}/{len(hard)})"
@@ -169,11 +177,11 @@ def main():
             verdict = "FAIL"
             detail += f"\t«{w}» مش في الشجرة"
         else:
-            r = found(w, lines)
-            if r >= MIN_RATIO:
+            r, exact = found(w, lines)
+            if exact:
                 detail += f"\t«{w}» موجود في الشجرة ومقروء في الصورة"
             else:
-                detail += f"\t«{w}» موجود في الشجرة — غير مقروء في الصورة ({int(r*100)}%) مش ناقص"
+                detail += f"\t«{w}» موجود في الشجرة — غير مقروء في الصورة (قريب {int(r*100)}%) مش ناقص"
 
     print(f"{screen}\t{verdict}\t{detail}")
     return 0 if verdict == "PASS" else 1
