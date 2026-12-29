@@ -141,7 +141,7 @@ shot home_reports
 # ---- فحص شريط التنقل: آخر عنصر في كل شاشة لازم يبان كامل فوقه ----
 echo "== 6) فحص شريط التنقل"
 : > nav_report.txt
-for s in home sections library settings chat history tasks notes; do
+for s in home sections library settings chat history tasks notes backup shopping family docs reports search; do
   adb shell am force-stop "$PKG"; sleep 1
   adb shell am start -n "$PKG/.MainActivity" --es screen "$s" >/dev/null 2>&1; sleep 4
   for i in 1 2 3 4 5 6 7 8; do adb shell input swipe 540 1500 540 500 250; sleep 1; done
@@ -149,7 +149,12 @@ for s in home sections library settings chat history tasks notes; do
   adb shell uiautomator dump /sdcard/nav.xml >/dev/null 2>&1
   adb pull /sdcard/nav.xml "nav_$s.xml" >/dev/null 2>&1
   # الـdump بيفشل أحيانًا وهو لسه بيرسم — محاولة تانية قبل ما نحكم
-  if ! grep -q "<node" "nav_$s.xml" 2>/dev/null; then sleep 3; adb shell uiautomator dump /sdcard/nav.xml >/dev/null 2>&1; adb pull /sdcard/nav.xml "nav_$s.xml" >/dev/null 2>&1; fi
+  tries=0
+  while ! grep -q "<node" "nav_$s.xml" 2>/dev/null && [ $tries -lt 3 ]; do
+    tries=$((tries+1)); sleep 3
+    adb shell uiautomator dump /sdcard/nav.xml >/dev/null 2>&1
+    adb pull /sdcard/nav.xml "nav_$s.xml" >/dev/null 2>&1
+  done
   python3 ci/nav_check.py "nav_$s.xml" "$s" >> nav_report.txt 2>&1 || true
   shot "nav_$s"
 done
