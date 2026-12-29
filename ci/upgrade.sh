@@ -121,6 +121,10 @@ sleep 1
 tap_text "الكل"
 sleep 3
 shot list_after_recurring
+# نزّل لآخر القايمة: آخر كارت لازم يطلع فوق زرار الإضافة العايم
+for i in 1 2 3 4; do adb shell input swipe 540 1600 540 500 250; sleep 1; done
+sleep 2
+shot list_bottom
 adb shell am force-stop "$PKG"; sleep 2
 
 echo "== 5) فحص القاعدة بعد الترقية"
