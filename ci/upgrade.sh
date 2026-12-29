@@ -118,7 +118,7 @@ adb shell am start -n "$PKG/.MainActivity" --es screen tasks >/dev/null
 sleep 5
 tap_text "مش دلوقتي"
 sleep 1
-tap_text "مكتمل"
+tap_text "الكل"
 sleep 3
 shot list_after_recurring
 adb shell am force-stop "$PKG"; sleep 2
