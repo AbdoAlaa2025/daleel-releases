@@ -1,15 +1,50 @@
 #!/usr/bin/env bash
-# اختبار ترقية: قديمة → ٥ مهام → الجديدة فوقها. يطبع أرقام إصدار القاعدة قبل وبعد.
+# اختبار ترقية: قديمة → ٥ مهام → الجديدة فوقها. يطبع أرقام إصدار القاعدة قبل وبعد،
+# ويصوّر: لستة المهام، تفاصيل مهمة من الخمسة القديمة، ونافذة التعديل (خيار التكرار).
 set -u
 
 PKG="${PKG:-com.aladdinadv.aicommunity}"
-DBN="${DBN:-aic_default.db}"
+DBN="${DBN:-aic_main.db}"
 DB="/data/data/$PKG/databases/$DBN"
 
 adb root >/dev/null 2>&1 || true
 sleep 4
 adb wait-for-device
 adb shell settings put global window_animation_scale 0 || true
+adb shell settings put global transition_animation_scale 0 || true
+adb shell settings put global animator_duration_scale 0 || true
+adb shell wm size 1080x1920 || true
+adb shell wm density 420 || true
+
+# دوسة على أول عنصر فيه النص (text أو content-desc) — نفس فكرة هارنس الشاشات
+tap_text() {
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+  adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1
+  local xy
+  xy=$(python3 - "$1" <<'PY'
+import re, sys, io
+want = sys.argv[1]
+try:
+    s = io.open('/tmp/ui.xml', encoding='utf-8', errors='ignore').read()
+except Exception:
+    sys.exit(0)
+for attr in ('text', 'content-desc'):
+    for node in re.finditer(r'<node\b[^>]*>', s):
+        tag = node.group(0)
+        m = re.search(attr + r'="([^"]*)"', tag)
+        if not m or want not in m.group(1):
+            continue
+        b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', tag)
+        if not b:
+            continue
+        print((int(b.group(1)) + int(b.group(3))) // 2, (int(b.group(2)) + int(b.group(4))) // 2)
+        raise SystemExit(0)
+PY
+)
+  if [ -n "$xy" ]; then adb shell input tap $xy; echo "tap '$1' at $xy"; else echo "NOT FOUND: $1"; fi
+}
+
+shot() { adb shell screencap -p "/sdcard/$1.png" >/dev/null 2>&1; adb pull "/sdcard/$1.png" "$1.png" >/dev/null 2>&1; echo "shot $1"; }
 
 echo "== 1) تثبيت القديمة"
 adb install -r old.apk
@@ -32,14 +67,50 @@ echo "== 4) تثبيت الجديدة فوق القديمة"
 adb install -r new.apk
 echo "new_installed: $(adb shell dumpsys package "$PKG" | grep -m1 versionName | tr -d '\r')"
 adb shell am start -n "$PKG/.MainActivity" >/dev/null
-sleep 18
-adb shell screencap -p /sdcard/up1.png && adb pull /sdcard/up1.png after_upgrade_launch.png
+sleep 16
+shot after_upgrade_launch
+
+echo "== 4b) لستة المهام (٥ مهام قديمة بعد الترقية)"
+adb shell am force-stop "$PKG"; sleep 1
 adb shell am start -n "$PKG/.MainActivity" --es screen tasks >/dev/null
 sleep 6
-adb shell screencap -p /sdcard/up2.png && adb pull /sdcard/up2.png after_upgrade_tasks.png
-adb shell am force-stop "$PKG"
+shot after_upgrade_tasks
+
+echo "== 4c) تفاصيل مهمة قديمة (repeat فاضي — لازم تفتح عادي)"
+tap_text "UpgradeTest1"
+sleep 4
+shot task_detail_old
+
+echo "== 4d) نافذة التعديل: خيار التكرار"
+tap_text "تعديل"
+sleep 3
+shot task_edit_repeat
+tap_text "التكرار"
 sleep 2
+shot repeat_menu
+adb shell input keyevent 4 >/dev/null 2>&1 || true
+
+echo "== 4e) مهمة متكررة: نقفلها ونشوف الجديدة"
+adb shell am force-stop "$PKG"; sleep 1
+adb shell am start -n "$PKG/.MainActivity" --es screen tasks >/dev/null
+sleep 5
+tap_text "UpgradeTest2"
+sleep 3
+tap_text "تعديل"
+sleep 2
+tap_text "التكرار"
+sleep 2
+tap_text "كل يوم"
+sleep 2
+tap_text "احفظ"
+sleep 3
+shot recurring_before_done
+tap_text "تم"
+sleep 4
+shot recurring_after_done
+adb shell am force-stop "$PKG"; sleep 2
 
 echo "== 5) فحص القاعدة بعد الترقية"
 adb pull "$DB" db_after.db
 python3 ci/db_check.py db_after.db check
+python3 ci/db_check.py db_after.db recurring
