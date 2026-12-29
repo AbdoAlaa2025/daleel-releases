@@ -1,29 +1,36 @@
 #!/usr/bin/env python3
-"""فحص النص الظاهر في لقطة الشاشة نفسها (OCR) — مش شجرة الـUI.
+"""فحص الشاشة من اللقطة نفسها (OCR) + وجود العناصر من الشجرة.
 
-شجرة uiautomator بترجع أسماء شريط التنقل بس في شاشتين، يعني الفحص مش بيقدر
-يقيس حاجة. الصورة هي اللي المستخدم شايفها، فبنقراها هي: النص المتوقع لازم
-يكون موجود فيها بنسبة ٩٠٪ على الأقل، وإلا الفحص يفشل ويقول الناقص.
-
-القراية بتتكبر ٣ مرات وبتتقرا بموديلين تخطيط (٦ و١١) والنتايج بتتجمّع،
-لأن العربي في خط التطبيق بيتقرا غلط على المقاس الأصلي.
+شجرة uiautomator في بعض الشاشات بترجع جزء من المحتوى بس، والصورة هي اللي
+المستخدم شايفها. فبنجمع الاتنين:
+  • الوجود  → من الشجرة (nav_<screen>.xml) لو موجودة.
+  • النص    → من الصورة بالـOCR، بعتبة ٩٠٪.
+  • عنصر الشجرة موجود والـOCR ماقراهوش → «غير مقروء» مش «ناقص»، وبيتطبع في سطر
+    لوحده عشان يبان في التقرير وميتخبّاش.
+أي فحص ما قدرش يقيس (مفيش لقطة · مفيش شجرة · OCR ماقرا حاجة) = FAIL.
 """
 import os, re, subprocess, sys, tempfile, difflib
 
-EXPECTED = {
+# نصوص لازم تتقرا من الصورة. ناقصة = FAIL.
+HARD = {
     "library": [
         "مكتبتي", "دوّر على أي حاجة حفظتها",
         "الملاحظات", "المستندات", "المشتريات", "المصروفات", "الأسرة", "الذاكرة",
     ],
-    # «اسأل عن يومي» مش في القايمة: عنوان الشريحة صغير على الكارت الملون والـOCR
-    # بيقراه غلط في نص المرات، فوجوده في القايمة كان بيخلي الفحص يفشل على شاشة سليمة.
-    # مش بنشيله عشان نعدّي — بنشيله عشان ميقيسش حاجة هو مش قادر يقيسها.
-    "chat": [
-        "المساعد", "مصروف", "ملاحظة", "مهمة", "تذكير",
-    ],
+    "chat": ["المساعد", "مصروف", "ملاحظة", "مهمة", "تذكير"],
 }
-MIN_RATIO = 0.9      # تطابق النص الواحد
-MIN_COVERAGE = 0.9   # نسبة النصوص اللي لازم تبان
+# نصوص بنحاول نقراها، ولو ماقراهاش بنقول «غير مقروء» مش «ناقص» (وجودها بيتأكد من الشجرة).
+SOFT = {
+    "library": [],
+    "chat": ["اسأل عن يومي"],
+}
+# عناصر لازم تبان في الشجرة — دي بتغطي اللي الـOCR مش قادر يقراه.
+TREE = {
+    "library": [],
+    "chat": ["اسأل عن يومي"],
+}
+MIN_RATIO = 0.9
+MIN_COVERAGE = 0.9
 SCALE = 4
 PSMS = ("6", "11", "12")
 
@@ -41,13 +48,11 @@ def norm(s):
 def prepare(path):
     """تكبير الصورة وتحويلها رمادي — القراية على المقاس الأصلي بتضيّع نص كتير."""
     try:
-        from PIL import Image
+        from PIL import Image, ImageOps
     except ImportError:
         return path
-    from PIL import ImageOps
     im = Image.open(path).convert("L")
     im = im.resize((im.width * SCALE, im.height * SCALE), Image.LANCZOS)
-    # التباين هو اللي بيخلي الخط الصغير يتقرا؛ من غيره الأسماء جوه الكروت بتطلع رموز.
     im = ImageOps.autocontrast(im)
     out = tempfile.mktemp(suffix=".png")
     im.save(out)
@@ -66,7 +71,6 @@ def ocr(path):
 
 
 def found(phrase, lines):
-    """النص موجود لو اتطابق كجزء من سطر، أو بنسبة MIN_RATIO مع سطر أو سطرين ورا بعض."""
     p = norm(phrase).replace(" ", "")
     if not p:
         return 1.0
@@ -84,10 +88,26 @@ def found(phrase, lines):
     return best
 
 
+def in_tree(phrase, xml_path):
+    """العنصر موجود في الشجرة؟ (text أو content-desc) — None لو الشجرة مش موجودة."""
+    if not os.path.exists(xml_path):
+        return None
+    xml = open(xml_path, encoding="utf-8", errors="ignore").read()
+    want = norm(phrase).replace(" ", "")
+    for m in re.finditer(r'<node\b[^>]*>', xml):
+        tag = m.group(0)
+        for attr in ("text", "content-desc"):
+            v = re.search(attr + r'="([^"]*)"', tag)
+            if v and want and want in norm(v.group(1)).replace(" ", ""):
+                return True
+    return False
+
+
 def main():
     path, screen = sys.argv[1], sys.argv[2]
-    want = EXPECTED.get(screen)
-    if not want:
+    xml_path = sys.argv[3] if len(sys.argv) > 3 else f"nav_{screen}.xml"
+    hard = HARD.get(screen)
+    if not hard:
         print(f"{screen}\tFAIL\tمفيش نص متوقع متعرّف للشاشة دي — الفحص ماحصلش")
         return 1
     if not os.path.exists(path):
@@ -98,16 +118,34 @@ def main():
         print(f"{screen}\tFAIL\tالـOCR ماقراش أي نص من الصورة — الفحص ماحصلش")
         return 1
     lines = text.splitlines()
+
     missing = []
-    for w in want:
+    for w in hard:
         r = found(w, lines)
         if r < MIN_RATIO:
             missing.append(f"{w}({int(r*100)}%)")
-    coverage = (len(want) - len(missing)) / len(want)
+    coverage = (len(hard) - len(missing)) / len(hard)
     verdict = "PASS" if coverage >= MIN_COVERAGE else "FAIL"
-    detail = f"coverage={int(coverage*100)}% ({len(want)-len(missing)}/{len(want)})"
+    detail = f"coverage={int(coverage*100)}% ({len(hard)-len(missing)}/{len(hard)})"
     if missing:
         detail += "\tناقص: " + " · ".join(missing)
+
+    # العناصر اللي الـOCR مش قادر يقراها: وجودها من الشجرة، ونصها «غير مقروء».
+    for w in TREE.get(screen, []):
+        present = in_tree(w, xml_path)
+        if present is None:
+            verdict = "FAIL"
+            detail += f"\tالشجرة مش موجودة ({os.path.basename(xml_path)}) — وجود «{w}» مش متأكد"
+        elif not present:
+            verdict = "FAIL"
+            detail += f"\t«{w}» مش في الشجرة"
+        else:
+            r = found(w, lines)
+            if r >= MIN_RATIO:
+                detail += f"\t«{w}» موجود في الشجرة ومقروء في الصورة"
+            else:
+                detail += f"\t«{w}» موجود في الشجرة — غير مقروء في الصورة ({int(r*100)}%) مش ناقص"
+
     print(f"{screen}\t{verdict}\t{detail}")
     return 0 if verdict == "PASS" else 1
 

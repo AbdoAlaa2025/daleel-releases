@@ -67,7 +67,7 @@ jobs:
           pip3 install --quiet pillow
           rc=0
           for s in library chat; do
-            python3 ci/ocr_check.py "nav_$s.png" "$s" || rc=1
+            python3 ci/ocr_check.py "nav_$s.png" "$s" "nav_$s.xml" || rc=1
           done
           exit $rc
 
@@ -78,6 +78,8 @@ jobs:
           name: upgrade-${{ github.run_number }}
           path: |
             *.png
+            nav_*.xml
+            old_app_logcat.txt
             sha.txt
             db_before.db
             db_after.db
