@@ -30,8 +30,8 @@ def main():
     nav_top = min(n[2] for n in labels) - 45
     content = [n for n in ns if n[0].strip() and n[0].strip() not in NAV_LABELS and n[4] <= nav_top + 5]
     if not content:
-        print(f"{screen}\tSKIP\tمفيش محتوى نصي")
-        return 0
+        print(f"{screen}\tFAIL\tفيه شريط تنقل بس مفيش محتوى مقروء فوقه — الفحص ماحصلش")
+        return 1
     last = max(content, key=lambda n: n[4])
     gap = nav_top - last[4]
     ok = gap >= MIN_GAP_PX
