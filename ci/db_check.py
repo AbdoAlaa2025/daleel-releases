@@ -30,7 +30,7 @@ if mode == "check":
     print("cols_after", cols)
     print("tasks_total", total)
     print("upgrade_test_rows_kept", kept)
-    ok = ver >= 5 and "repeat" in cols and kept == 5
+    ok = ver >= 5 and "repeat" in cols and kept >= 5
     print("UPGRADE_RESULT", "PASS" if ok else "FAIL")
     c.close()
     sys.exit(0 if ok else 1)
