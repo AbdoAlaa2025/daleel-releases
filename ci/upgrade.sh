@@ -148,6 +148,8 @@ for s in home sections library settings chat history tasks notes; do
   sleep 2
   adb shell uiautomator dump /sdcard/nav.xml >/dev/null 2>&1
   adb pull /sdcard/nav.xml "nav_$s.xml" >/dev/null 2>&1
+  # الـdump بيفشل أحيانًا وهو لسه بيرسم — محاولة تانية قبل ما نحكم
+  if ! grep -q "<node" "nav_$s.xml" 2>/dev/null; then sleep 3; adb shell uiautomator dump /sdcard/nav.xml >/dev/null 2>&1; adb pull /sdcard/nav.xml "nav_$s.xml" >/dev/null 2>&1; fi
   python3 ci/nav_check.py "nav_$s.xml" "$s" >> nav_report.txt 2>&1 || true
   shot "nav_$s"
 done
