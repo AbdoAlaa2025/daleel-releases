@@ -56,3 +56,14 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect
           script: bash ci/upgrade.sh
+
+      - name: ارفع الأدلة
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: upgrade-${{ github.run_number }}
+          path: |
+            *.png
+            sha.txt
+            db_before.db
+            db_after.db
