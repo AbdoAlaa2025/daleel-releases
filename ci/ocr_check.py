@@ -13,6 +13,20 @@ import os, re, subprocess, sys, tempfile, difflib
 
 # نصوص لازم تتقرا من الصورة. ناقصة = FAIL.
 HARD = {
+    # كل نص هنا موجود حرفيًا في كود التطبيق، ومتأكد منه في لقطة الشاشة.
+    "home": ["أقسامك", "التقويم", "التذكيرات", "الملاحظات", "المشتريات", "الأسرة"],
+    "sections": ["الذاكرة", "العادات", "الأهداف", "المصروفات", "التقارير", "أفراد الأسرة",
+                 "ملخص الصباح", "إدارة البيانات", "قراءة نص"],
+    "settings": ["الخصوصية والنسخ الاحتياطي", "عن التطبيق والحقوق"],
+    "history": ["سجل المحادثات", "مفيش محادثات لسه", "ابدأ محادثة"],
+    "notes": ["الملاحظات", "ملاحظة جديدة"],
+    "backup": ["النسخ الاحتياطي", "تأكيد كلمة السر", "اقترحلي كلمة سر قوية", "المزامنة السحابية"],
+    "shopping": ["قوائم المشتريات"],
+    "family": ["أفراد الأسرة", "تنظيم الأسرة"],
+    "docs": ["مستندات", "لسه مفيش مستندات هنا"],
+    "reports": ["التقارير", "الشهر اللي فات", "سجل مصروف"],
+    "search": ["البحث الذكي", "البحث بيدوّر في"],
+    "tasks": ["المهام", "أو اسأل المساعد"],
     "library": [
         "مكتبتي", "دوّر على أي حاجة حفظتها",
         "الملاحظات", "المستندات", "المشتريات", "المصروفات", "الأسرة", "الذاكرة",
@@ -46,32 +60,39 @@ def norm(s):
 
 
 def prepare(path):
-    """تكبير الصورة وتحويلها رمادي — القراية على المقاس الأصلي بتضيّع نص كتير."""
+    """ترجيع نسختين من الصورة: عادية ومعكوسة.
+
+    خلفية التطبيق غامقة، والنص الفاتح على غامق tesseract بيقراه أضعف بكتير من
+    العكس — شاشة «المهام» كل نصوصها كانت بتطلع رموز لحد ما اتعكست. بنقرا
+    الاتنين ونجمّع، فمفيش شاشة بتفشل عشان لون الخلفية.
+    """
     try:
         from PIL import Image, ImageOps
     except ImportError:
-        return path
+        return [path]
     im = Image.open(path).convert("L")
     # اللقطات بتيجي بمقاسات مختلفة حسب نجاح `wm size` في الهارنس (٨٠٤ أو ١٠٨٠ عرض).
-    # بنكبّر لحد عرض ٢٠٠٠ بكسل على الأقل، مش بعدد مرات ثابت، عشان العربي الصغير
-    # يتقرا في الحالتين. التكبير الثابت كان بيخلي نفس الشاشة تعدّي مرة وتفشل مرة.
+    # بنكبّر لحد عرض ٢٠٠٠ بكسل على الأقل، مش بعدد مرات ثابت.
     factor = max(SCALE, -(-2000 // im.width))
     factor = min(factor, 6)
     im = im.resize((im.width * factor, im.height * factor), Image.LANCZOS)
     im = ImageOps.autocontrast(im)
-    out = tempfile.mktemp(suffix=".png")
-    im.save(out)
-    return out
+    normal = tempfile.mktemp(suffix=".png")
+    im.save(normal)
+    inverted = tempfile.mktemp(suffix=".png")
+    ImageOps.invert(im).save(inverted)
+    return [normal, inverted]
 
 
 def ocr(path):
     texts = []
-    for psm in PSMS:
-        out = subprocess.run(
-            ["tesseract", path, "stdout", "-l", "ara+eng", "--psm", psm],
-            capture_output=True, text=True,
-        )
-        texts.append(out.stdout or "")
+    for variant in prepare(path):
+        for psm in PSMS:
+            out = subprocess.run(
+                ["tesseract", variant, "stdout", "-l", "ara+eng", "--psm", psm],
+                capture_output=True, text=True,
+            )
+            texts.append(out.stdout or "")
     return "\n".join(texts)
 
 
@@ -109,6 +130,9 @@ def in_tree(phrase, xml_path):
 
 
 def main():
+    if len(sys.argv) > 1 and sys.argv[1] == "--list":
+        print(" ".join(sorted(HARD)))
+        return 0
     path, screen = sys.argv[1], sys.argv[2]
     xml_path = sys.argv[3] if len(sys.argv) > 3 else f"nav_{screen}.xml"
     hard = HARD.get(screen)
@@ -118,7 +142,7 @@ def main():
     if not os.path.exists(path):
         print(f"{screen}\tFAIL\tمفيش لقطة باسم {os.path.basename(path)} — الفحص ماحصلش")
         return 1
-    text = ocr(prepare(path))
+    text = ocr(path)
     if not text.strip():
         print(f"{screen}\tFAIL\tالـOCR ماقراش أي نص من الصورة — الفحص ماحصلش")
         return 1
