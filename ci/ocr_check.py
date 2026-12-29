@@ -139,6 +139,21 @@ def in_tree(phrase, xml_path):
     return False
 
 
+MIN_MODEL_BYTES = 5_000_000  # tessdata_best للعربي ~١٢ ميجا، وموديل apt ~١.٤ ميجا
+
+
+def model_ok():
+    """موديل القراية لازم يكون tessdata_best، مش موديل apt الأضعف."""
+    base = os.environ.get("TESSDATA_PREFIX")
+    if not base:
+        return True, "TESSDATA_PREFIX مش متظبّط — بنستخدم موديل النظام"
+    path = os.path.join(base, "ara.traineddata")
+    if not os.path.exists(path):
+        return False, f"مفيش ara.traineddata في {base}"
+    size = os.path.getsize(path)
+    return size >= MIN_MODEL_BYTES, f"ara.traineddata {size} bytes"
+
+
 def main():
     if len(sys.argv) > 1 and sys.argv[1] == "--list":
         print(" ".join(sorted(HARD)))
@@ -148,6 +163,10 @@ def main():
     hard = HARD.get(screen)
     if not hard:
         print(f"{screen}\tFAIL\tمفيش نص متوقع متعرّف للشاشة دي — الفحص ماحصلش")
+        return 1
+    ok, model = model_ok()
+    if not ok:
+        print(f"{screen}\tFAIL\tموديل القراية مش tessdata_best ({model}) — الأرقام مش قابلة للمقارنة")
         return 1
     if not os.path.exists(path):
         print(f"{screen}\tFAIL\tمفيش لقطة باسم {os.path.basename(path)} — الفحص ماحصلش")
