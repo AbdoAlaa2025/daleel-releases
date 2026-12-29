@@ -128,6 +128,11 @@ shot list_bottom
 # الرئيسية: قسم البلاغات لازم يبان — لازم force-stop الأول، لأن --es screen بتتحسب عند الفتح البارد بس
 adb shell am force-stop "$PKG"; sleep 1
 adb shell am start -n "$PKG/.MainActivity" --es screen home >/dev/null; sleep 4
+# الدليل النصي: شجرة الواجهة بتقول إن الكارت اترسم فعلًا، مش بس اللقطة
+adb shell uiautomator dump /sdcard/home.xml >/dev/null 2>&1
+adb pull /sdcard/home.xml home.xml >/dev/null 2>&1
+if grep -q "بلاغاتك" home.xml 2>/dev/null; then echo "HOME_CARD found"; else echo "HOME_CARD missing"; fi
+grep -o 'text="[^"]*"' home.xml 2>/dev/null | grep -i "بلاغ\|مفيش بلاغات\|آخر بلاغ\|اتبعت" | head -5
 shot home_reports
 adb shell am force-stop "$PKG"; sleep 2
 
