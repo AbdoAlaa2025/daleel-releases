@@ -1,0 +1,130 @@
+name: upgrade-test
+
+# اختبار ترقية حقيقي: نسخة قديمة → بيانات → النسخة الجديدة فوقها.
+# الفكرة: منعملش أي اعتماد على sqlite3 على الجهاز. بنسحب ملف القاعدة بعد ما
+# التطبيق القديم ينشئه، نحقن فيه ٥ مهام ببايثون، نرجّعه، ونثبّت الجديدة فوقه.
+on:
+  workflow_dispatch:
+    inputs:
+      old_apk_url:
+        description: "لينك APK النسخة القديمة"
+        required: true
+      new_apk_url:
+        description: "لينك APK النسخة الجديدة"
+        required: true
+      package_name:
+        required: true
+        default: "com.aladdinadv.aicommunity"
+      db_name:
+        required: false
+        default: "aic_default.db"
+      old_version_code:
+        required: false
+        default: "140"
+
+jobs:
+  upgrade:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: نزّل النسختين
+        env:
+          OLD: ${{ inputs.old_apk_url }}
+          NEW: ${{ inputs.new_apk_url }}
+        run: |
+          curl -fsSL -o old.apk "$OLD"
+          curl -fsSL -o new.apk "$NEW"
+          sha256sum old.apk new.apk | tee sha.txt
+          ls -l old.apk new.apk
+
+      - name: محاكي + ترقية
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          PKG: ${{ inputs.package_name }}
+          DBN: ${{ inputs.db_name }}
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect
+          script: |
+            set -u
+            adb root >/dev/null 2>&1 || true
+            sleep 4
+            adb wait-for-device
+            DB="/data/data/$PKG/databases/$DBN"
+
+            echo "== 1) تثبيت القديمة"
+            adb install -r old.apk
+            adb shell am start -n "$PKG/.MainActivity" >/dev/null
+            sleep 15
+            adb shell am force-stop "$PKG"
+            sleep 2
+
+            echo "== 2) سحب القاعدة وحقن ٥ مهام"
+            adb pull "$DB" db_before.db
+            python3 - <<'PY'
+import sqlite3
+c = sqlite3.connect('db_before.db')
+print("user_version_before", c.execute("PRAGMA user_version").fetchone()[0])
+print("cols_before", [r[1] for r in c.execute("PRAGMA table_info(tasks)")])
+for i in range(1, 6):
+    c.execute("INSERT INTO tasks (title,notes,due,priority,status,category,parent) VALUES (?,?,?,?,?,?,?)",
+              ("UpgradeTest%d" % i, "", 0, "medium", "new", "", ""))
+c.commit()
+print("tasks_after_insert", c.execute("SELECT count(*) FROM tasks").fetchone()[0])
+c.close()
+PY
+
+            echo "== 3) إرجاع القاعدة بنفس المالك"
+            UID_APP=$(adb shell stat -c %u "$DB" | tr -d '\r')
+            adb push db_before.db "/data/data/$PKG/databases/tmp.db" >/dev/null
+            adb shell "mv /data/data/$PKG/databases/tmp.db $DB && chown $UID_APP:$UID_APP $DB"
+
+            echo "== 4) تثبيت الجديدة فوق القديمة"
+            adb install -r new.apk
+            echo "before_install_ver: $(adb shell dumpsys package $PKG | grep -m1 versionName | tr -d '\r')"
+            adb shell am start -n "$PKG/.MainActivity" >/dev/null
+            sleep 18
+            adb shell screencap -p /sdcard/up1.png && adb pull /sdcard/up1.png after_upgrade_launch.png
+            adb shell am start -n "$PKG/.MainActivity" --es screen tasks >/dev/null
+            sleep 6
+            adb shell screencap -p /sdcard/up2.png && adb pull /sdcard/up2.png after_upgrade_tasks.png
+            adb shell am force-stop "$PKG"
+            sleep 2
+
+            echo "== 5) فحص القاعدة بعد الترقية"
+            adb pull "$DB" db_after.db
+            python3 - <<'PY'
+import sqlite3, sys
+c = sqlite3.connect('db_after.db')
+ver = c.execute("PRAGMA user_version").fetchone()[0]
+cols = [r[1] for r in c.execute("PRAGMA table_info(tasks)")]
+n = c.execute("SELECT count(*) FROM tasks").fetchone()[0]
+kept = c.execute("SELECT count(*) FROM tasks WHERE title LIKE 'UpgradeTest%'").fetchone()[0]
+print("user_version_after", ver)
+print("cols_after", cols)
+print("tasks_total", n)
+print("upgrade_test_rows_kept", kept)
+ok = (ver >= 5) and ("repeat" in cols) and (kept == 5)
+print("UPGRADE_RESULT", "PASS" if ok else "FAIL")
+sys.exit(0 if ok else 1)
+PY
+
+      - name: ارفع الأدلة
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: upgrade-${{ github.run_number }}
+          path: |
+            *.png
+            sha.txt
+            db_before.db
+            db_after.db
