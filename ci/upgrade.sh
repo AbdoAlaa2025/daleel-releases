@@ -13,8 +13,20 @@ adb wait-for-device
 adb shell settings put global window_animation_scale 0 || true
 adb shell settings put global transition_animation_scale 0 || true
 adb shell settings put global animator_duration_scale 0 || true
-adb shell wm size 1080x1920 || true
-adb shell wm density 420 || true
+# مقاس الشاشة والكثافة مثبّتين قبل أي تشغيل: من غير كده اللقطات بتيجي ٨٠٤ مرة
+# و١٠٨٠ مرة، ونسبة تغطية OCR في رن مش قابلة للمقارنة بالرن اللي بعده.
+SHOT_W=1080
+SHOT_H=1920
+SHOT_DENSITY=420
+adb shell wm size "${SHOT_W}x${SHOT_H}" || true
+adb shell wm density "$SHOT_DENSITY" || true
+GOT_SIZE=$(adb shell wm size | tr -d '\r' | grep -o '[0-9]*x[0-9]*' | tail -1)
+GOT_DENSITY=$(adb shell wm density | tr -d '\r' | grep -o '[0-9]\+' | tail -1)
+echo "screen: size=$GOT_SIZE density=$GOT_DENSITY (المطلوب ${SHOT_W}x${SHOT_H} / $SHOT_DENSITY)"
+if [ "$GOT_SIZE" != "${SHOT_W}x${SHOT_H}" ] || [ "$GOT_DENSITY" != "$SHOT_DENSITY" ]; then
+  echo "FAIL: مقاس الشاشة أو الكثافة ماتثبتوش — أي لقطة بعد كده مش قابلة للمقارنة، فالتشغيل بيقف هنا"
+  exit 1
+fi
 
 # دوسة على أول عنصر فيه النص (text أو content-desc) — نفس فكرة هارنس الشاشات
 tap_text() {
