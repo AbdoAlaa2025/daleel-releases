@@ -33,5 +33,17 @@ if mode == "check":
     c.close()
     sys.exit(0 if ok else 1)
 
+
+if mode == "recurring":
+    rows = c.execute("SELECT title,status,repeat,due FROM tasks WHERE title LIKE 'UpgradeTest%' ORDER BY id").fetchall()
+    for r in rows:
+        print("row", r)
+    done = c.execute("SELECT count(*) FROM tasks WHERE title='UpgradeTest2' AND status='done'").fetchone()[0]
+    fresh = c.execute("SELECT count(*) FROM tasks WHERE title='UpgradeTest2' AND status='new' AND repeat='daily'").fetchone()[0]
+    print("recurring_done_row", done, "recurring_next_row", fresh)
+    print("RECUR_RESULT", "PASS" if done >= 1 and fresh >= 1 else "FAIL")
+    c.close()
+    sys.exit(0 if done >= 1 and fresh >= 1 else 1)
+
 print("unknown mode", mode)
 sys.exit(2)
