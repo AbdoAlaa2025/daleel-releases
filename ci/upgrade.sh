@@ -137,6 +137,21 @@ adb pull /sdcard/home.xml home.xml >/dev/null 2>&1
 if grep -q "بلاغاتك" home.xml 2>/dev/null; then echo "HOME_CARD found"; else echo "HOME_CARD missing"; fi
 grep -o 'text="[^"]*"' home.xml 2>/dev/null | grep -i "بلاغ\|مفيش بلاغات\|آخر بلاغ\|اتبعت" | head -5
 shot home_reports
+
+# ---- فحص شريط التنقل: آخر عنصر في كل شاشة لازم يبان كامل فوقه ----
+echo "== 6) فحص شريط التنقل"
+: > nav_report.txt
+for s in home sections library settings chat history tasks notes; do
+  adb shell am force-stop "$PKG"; sleep 1
+  adb shell am start -n "$PKG/.MainActivity" --es screen "$s" >/dev/null 2>&1; sleep 4
+  for i in 1 2 3 4 5 6 7 8; do adb shell input swipe 540 1500 540 500 250; sleep 1; done
+  sleep 2
+  adb shell uiautomator dump /sdcard/nav.xml >/dev/null 2>&1
+  adb pull /sdcard/nav.xml "nav_$s.xml" >/dev/null 2>&1
+  python3 ci/nav_check.py "nav_$s.xml" "$s" >> nav_report.txt 2>&1 || true
+  shot "nav_$s"
+done
+cat nav_report.txt
 adb shell am force-stop "$PKG"; sleep 2
 
 echo "== 5) فحص القاعدة بعد الترقية"
