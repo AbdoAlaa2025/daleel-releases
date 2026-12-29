@@ -27,7 +27,10 @@ def main():
     if not labels:
         print(f"{screen}\tSKIP\tمفيش شريط تنقل")
         return 0
-    nav_top = min(n[2] for n in labels) - 45
+    # شريط التنقل هو الصف اللي في الآخر تحت. قبل كده كنا بناخد أول صف بيلاقيه،
+    # وفي شاشات «مكتبتي» و«المساعد» عنوان الشاشة نفسه بنفس كلمة زر التنقل،
+    # فالفحص كان بيحسب عنوان الشاشة على إنه الشريط ويرجع FAIL كدب على شاشتين سليمتين.
+    nav_top = max(n[2] for n in labels) - 45
     content = [n for n in ns if n[0].strip() and n[0].strip() not in NAV_LABELS and n[4] <= nav_top + 5]
     if not content:
         print(f"{screen}\tFAIL\tفيه شريط تنقل بس مفيش محتوى مقروء فوقه — الفحص ماحصلش")
