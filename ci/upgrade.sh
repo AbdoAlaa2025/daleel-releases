@@ -128,6 +128,9 @@ shot list_bottom
 # الرئيسية: قسم البلاغات لازم يبان — لازم force-stop الأول، لأن --es screen بتتحسب عند الفتح البارد بس
 adb shell am force-stop "$PKG"; sleep 1
 adb shell am start -n "$PKG/.MainActivity" --es screen home >/dev/null; sleep 4
+# نزّل للكروت اللي تحت (كارت البلاغات بعد كارت النسخة الاحتياطية)
+adb shell input swipe 540 1400 540 700 300; sleep 2
+adb shell input swipe 540 1400 540 800 300; sleep 2
 # الدليل النصي: شجرة الواجهة بتقول إن الكارت اترسم فعلًا، مش بس اللقطة
 adb shell uiautomator dump /sdcard/home.xml >/dev/null 2>&1
 adb pull /sdcard/home.xml home.xml >/dev/null 2>&1
