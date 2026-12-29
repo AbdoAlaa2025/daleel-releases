@@ -78,6 +78,7 @@ jobs:
           BEST_SHA=ab9d157d8e38ca00e7e39c7d5363a5239e053f5b0dbdb3167dde9d8124335896
           GOT_SHA=$(sha256sum "$TESSDATA_PREFIX/ara.traineddata" | cut -d' ' -f1)
           echo "tessdata: best · ara $(stat -c%s "$TESSDATA_PREFIX/ara.traineddata") bytes · sha256=$GOT_SHA"
+          echo "tesseract: $(tesseract --version 2>&1 | head -1)"
           if [ "$GOT_SHA" != "$BEST_SHA" ]; then
             echo "FAIL: موديل القراية مش tessdata_best المتوقّع (المتوقع $BEST_SHA، اللي نزل $GOT_SHA) — أرقام التغطية مش قابلة للمقارنة فالتشغيل بيقف"
             exit 1

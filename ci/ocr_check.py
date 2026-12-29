@@ -25,12 +25,12 @@ HARD = {
     "backup": ["النسخ الاحتياطي", "اقترحلي كلمة سر قوية", "المزامنة السحابية"],
     "shopping": ["قوائم المشتريات"],
     "family": ["أفراد الأسرة", "تنظيم الأسرة"],
-    "docs": [["مستندات", "لسه مفيش مستندات هنا"]],
+    "docs": [["مستندات", "لسه مفيش مستندات هنا", "إضافة"]],
     "reports": ["التقارير", ["ملخص سريع", "لسه مفيش أرقام للفترة دي"], ["الإنجاز", "سجل مصروف"]],
-    "search": ["البحث الذكي", "البحث بيدوّر في"],
+    "search": [["البحث الذكي", "دور في كل بياناتك", "دوّر في كل بياناتك"], "البحث بيدوّر في"],
     "tasks": ["المهام"],
     "library": [
-        "مكتبتي", "دوّر على أي حاجة حفظتها",
+        "مكتبتي", ["دوّر على أي حاجة حفظتها", "المهام والتقويم والعادات والأهداف"],
         "الملاحظات", "المستندات", "المشتريات", "المصروفات", "الأسرة", "الذاكرة",
     ],
     "chat": ["المساعد", "مصروف", "ملاحظة", "مهمة", "تذكير"],
@@ -79,11 +79,17 @@ def prepare(path):
     factor = min(factor, 6)
     im = im.resize((im.width * factor, im.height * factor), Image.LANCZOS)
     im = ImageOps.autocontrast(im)
-    normal = tempfile.mktemp(suffix=".png")
-    im.save(normal)
-    inverted = tempfile.mktemp(suffix=".png")
-    ImageOps.invert(im).save(inverted)
-    return [normal, inverted]
+    variants = []
+    for name, img in (("normal", im), ("inverted", ImageOps.invert(im))):
+        path = tempfile.mktemp(suffix=".png")
+        img.save(path)
+        variants.append(path)
+        # نسخة باتّساع تباين كامل (أبيض/أسود): بتقلل فرق القراية بين إصدارات
+        # tesseract المختلفة، لأن الحروف بتبقى حواف حادة مش تدرجات رمادي.
+        bw = tempfile.mktemp(suffix=".png")
+        img.point(lambda v: 255 if v > 128 else 0).save(bw)
+        variants.append(bw)
+    return variants
 
 
 def ocr(path):
