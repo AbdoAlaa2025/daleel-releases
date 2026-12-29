@@ -52,7 +52,12 @@ def prepare(path):
     except ImportError:
         return path
     im = Image.open(path).convert("L")
-    im = im.resize((im.width * SCALE, im.height * SCALE), Image.LANCZOS)
+    # اللقطات بتيجي بمقاسات مختلفة حسب نجاح `wm size` في الهارنس (٨٠٤ أو ١٠٨٠ عرض).
+    # بنكبّر لحد عرض ٢٠٠٠ بكسل على الأقل، مش بعدد مرات ثابت، عشان العربي الصغير
+    # يتقرا في الحالتين. التكبير الثابت كان بيخلي نفس الشاشة تعدّي مرة وتفشل مرة.
+    factor = max(SCALE, -(-2000 // im.width))
+    factor = min(factor, 6)
+    im = im.resize((im.width * factor, im.height * factor), Image.LANCZOS)
     im = ImageOps.autocontrast(im)
     out = tempfile.mktemp(suffix=".png")
     im.save(out)

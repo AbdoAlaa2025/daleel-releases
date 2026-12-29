@@ -49,18 +49,28 @@ shot() { adb shell screencap -p "/sdcard/$1.png" >/dev/null 2>&1; adb pull "/sdc
 echo "== 1) تثبيت القديمة"
 adb install -r old.apk
 adb shell am start -n "$PKG/.MainActivity" >/dev/null
-# القاعدة مابتتخلقش في ثانية: على رَنَّر مشغول ١٥ ثانية مش كفاية، ولما مابنتلاقاش
-# الفحص كان بيكمّل ويقول «no such table: tasks» — فشل مش مفهوم. بنستنى لحد ٩٠ ثانية
-# وبنعيد تشغيل التطبيق، ولو ماحصلتش بنقولها صريحة وبنطلّع لوجكات.
+# مش بنفترض اسم ملف القاعدة: بنبص على مجلد databases وناخد اللي التطبيق عمله فعلًا.
+# افتراض الاسم هو اللي خلّى الفحص يقول «no such table: tasks» من غير ما يقول ليه.
+adb shell "ls -la /data/data/$PKG/databases/" 2>&1 | head -10
+FOUND_DB=""
 for i in $(seq 1 18); do
-  if adb shell "ls $DB" >/dev/null 2>&1; then echo "db_created_after: $((i*5))s"; break; fi
+  NAMES=$(adb shell "ls /data/data/$PKG/databases/ 2>/dev/null" | tr -d '\r' | grep '\.db$' | head -5)
+  if [ -n "$NAMES" ]; then
+    if echo "$NAMES" | grep -qx "$DBN"; then FOUND_DB="$DBN"; else FOUND_DB=$(echo "$NAMES" | head -1); fi
+    echo "db_created_after: $((i*5))s → $FOUND_DB"
+    break
+  fi
   if [ $((i % 3)) -eq 0 ]; then adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true; fi
   sleep 5
 done
-if ! adb shell "ls $DB" >/dev/null 2>&1; then
-  echo "FAIL: القاعدة $DB ماحصلتش بعد ٩٠ ثانية من تشغيل النسخة القديمة — الفحص ماحصلش"
-  adb shell dumpsys activity processes | grep -i "$PKG" | head -5
-  adb logcat -d -t 400 > old_app_logcat.txt 2>/dev/null || true
+if [ -z "$FOUND_DB" ]; then
+  echo "FAIL: مفيش أي ملف .db في مجلد قواعد النسخة القديمة بعد ٩٠ ثانية — الفحص ماحصلش"
+  echo "--- محتوى مجلد البيانات:"
+  adb shell "ls -la /data/data/$PKG/ ; ls -la /data/data/$PKG/databases/ 2>&1" 2>&1 | head -20
+  adb logcat -d -t 800 > old_app_logcat.txt 2>/dev/null || true
+else
+  DB="/data/data/$PKG/databases/$FOUND_DB"
+  echo "db_in_use: $DB"
 fi
 adb shell am force-stop "$PKG"
 sleep 2
