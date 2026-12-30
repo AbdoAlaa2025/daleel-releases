@@ -223,6 +223,10 @@ tap_text "اسم المهمة"
 sleep 1
 adb shell input text "CheckUI" >/dev/null 2>&1; sleep 1
 shot ui_task_editor_filled
+# الكيبورد بيفتح فوق النافذة وبيغطي «حفظ» — الدوسة كانت بتروح على الكيبورد.
+# بنقفله الأول (BACK بيقفل الكيبورد لو مفتوح، والنافذة بتفضل مفتوحة).
+adb shell input keyevent 4; sleep 2
+shot ui_task_editor_kb_closed
 tap_text "حفظ"
 sleep 3
 shot ui_after_save
