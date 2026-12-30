@@ -259,6 +259,43 @@ tap_text "إلغاء"
 sleep 2
 shot ui_after_cancel
 
+echo "== 4g) شاشة الملاحظات — الكومبوننت المشترك (إثبات واحد بدل سبعة)"
+# كل الشاشات اللي بتستخدم CrudScreen بقت على نفس شاشة التحرير. المهام اتجرّبت،
+# والملاحظات بتجرّب هنا لأنها الحالة اللي فيها حاجة زيادة: عدّاد الكلمات و«للسلة».
+adb shell am force-stop "$PKG"; sleep 1
+adb shell am start -n "$PKG/.MainActivity" --es screen notes >/dev/null 2>&1; sleep 5
+tap_text "إضافة"; sleep 3
+shot ui_note_editor
+tap_text "العنوان"; sleep 1
+adb shell input text "CheckNote" >/dev/null 2>&1; sleep 1
+tap_text "المحتوى"; sleep 1
+adb shell input text "TestBody" >/dev/null 2>&1; sleep 1
+shot ui_note_editor_kb_open
+adb shell uiautomator dump /sdcard/kbn.xml >/dev/null 2>&1; adb pull /sdcard/kbn.xml /tmp/kbn.xml >/dev/null 2>&1
+KB_NOTE=$(adb shell dumpsys input_method | tr -d '\r' | grep -o 'mInputShown=true' | head -1)
+if [ -f /tmp/kbn.xml ] && grep -q 'text="حفظ"' /tmp/kbn.xml; then
+  echo "KB_SAVE_PROOF_NOTE PASS: «حفظ» في شجرة شاشة الملاحظة والكيبورد مفتوح (${KB_NOTE:-غير معروف})"
+else
+  echo "KB_SAVE_PROOF_NOTE FAIL: «حفظ» مش في شجرة شاشة الملاحظة والكيبورد مفتوح"
+fi
+if [ -f /tmp/kbn.xml ] && grep -q 'كلمات' /tmp/kbn.xml; then
+  echo "WORDS_PROOF PASS: عدّاد الكلمات ظاهر في شاشة الملاحظة"
+else
+  echo "WORDS_PROOF FAIL: عدّاد الكلمات مش ظاهر"
+fi
+tap_text "حفظ"; sleep 3
+shot ui_note_saved
+tap_text "تعديل"; sleep 3
+shot ui_note_edit
+adb shell uiautomator dump /sdcard/kbe.xml >/dev/null 2>&1; adb pull /sdcard/kbe.xml /tmp/kbe.xml >/dev/null 2>&1
+if [ -f /tmp/kbe.xml ] && grep -q 'text="للسلة"' /tmp/kbe.xml; then
+  echo "TRASH_LABEL_PROOF PASS: «للسلة» ظاهر في وضع التعديل"
+else
+  echo "TRASH_LABEL_PROOF FAIL: «للسلة» مش ظاهر في وضع التعديل"
+fi
+tap_text "إلغاء"; sleep 2
+shot ui_note_after_cancel
+
 echo "== 5) فحص القاعدة بعد الترقية"
 adb pull "$DB" db_after.db
 python3 ci/db_check.py db_after.db check
@@ -266,3 +303,14 @@ python3 ci/db_check.py db_after.db recurring
 # إثبات إن الحفظ من النافذة الجديدة وصل للقاعدة فعلًا (مش بس الشاشة اتقفلت).
 CHECKUI=$(python3 -c "import sqlite3;print(sqlite3.connect('db_after.db').execute(\"select count(*) from tasks where title='CheckUI'\").fetchone()[0])" 2>/dev/null || echo 0)
 if [ "${CHECKUI:-0}" -ge 1 ]; then echo "SAVE_PROOF PASS: المهمة CheckUI اتحفظت في القاعدة"; else echo "SAVE_PROOF FAIL: المهمة CheckUI مش في القاعدة"; fi
+NOTE_ROW=$(python3 - db_after.db <<'PY'
+import sqlite3, sys
+try:
+    c = sqlite3.connect(sys.argv[1])
+    n = c.execute("select count(*) from notes where title like '%CheckNote%'").fetchone()[0]
+    print(1 if n else 0)
+except Exception:
+    print(0)
+PY
+)
+if [ "$NOTE_ROW" = "1" ]; then echo "NOTE_SAVE_PROOF PASS: الملاحظة CheckNote اتحفظت في القاعدة"; else echo "NOTE_SAVE_PROOF FAIL: الملاحظة CheckNote مش في القاعدة"; fi
