@@ -191,6 +191,21 @@ for s in home sections library settings chat history tasks notes backup shopping
   done
   python3 ci/nav_check.py "nav_$s.xml" "$s" >> nav_report.txt 2>&1 || true
   shot "nav_$s"
+  # إثبات النسخة التلقائية: بندوس زرارها على الشاشة ونشوف الملف اتعمل فعلًا على الجهاز.
+  # من غير الخطوة دي النسخة التلقائية كانت «متحققة بالمنطق بس» — مش حاجة حقيقية.
+  if [ "$s" = "backup" ]; then
+    adb shell input swipe 540 1500 540 700 250; sleep 1
+    tap_text "اعملها دلوقتي"
+    sleep 4
+    AUTO_LIST=$(adb shell "ls /data/data/$PKG/files/auto-backup/ 2>/dev/null" | tr -d '\r')
+    AUTO_N=$(echo "$AUTO_LIST" | grep -c 'aicbackup')
+    if [ "$AUTO_N" -ge 1 ]; then
+      echo "AUTOBACKUP PASS: $AUTO_N ملف — $(echo "$AUTO_LIST" | head -1)"
+    else
+      echo "AUTOBACKUP FAIL: مفيش ملف نسخة تلقائية في /data/data/$PKG/files/auto-backup/"
+    fi
+    shot nav_backup_after
+  fi
 done
 cat nav_report.txt
 adb shell am force-stop "$PKG"; sleep 2
