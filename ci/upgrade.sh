@@ -278,20 +278,14 @@ shot ui_after_cancel
 echo "== 4g) شاشة الملاحظات — الكومبوننت المشترك (إثبات واحد بدل سبعة)"
 # كل الشاشات اللي بتستخدم CrudScreen بقت على نفس شاشة التحرير. المهام اتجرّبت،
 # والملاحظات بتجرّب هنا لأنها الحالة اللي فيها حاجة زيادة: عدّاد الكلمات و«للسلة».
+# قايمة الملاحظات الفاضية فيها رسمة بتتحرك، فـuiautomator مابيوصلش لحالة سكون
+# وdump بيرجع فاضي (اتأكدنا مرتين: الشاشة مفتوحة و«إضافة» ظاهر في اللقطة ومكشنة
+# الشجرة مش شايفاه). فبنفتح شاشة الإضافة من الراوت مباشرة: `edit:notes:` من غير id
+# = وضع الإضافة، ونفس الشاشة اللي بيوصلها زرار «إضافة».
 adb shell am force-stop "$PKG"; sleep 1
-adb shell am start -n "$PKG/.MainActivity" --es screen notes >/dev/null 2>&1; sleep 5
-# الشاشة الفاضية للملاحظات فيها رسمة بتتحرك، فـuiautomator مابيوصلش لحالة سكون
-# وdump بيرجع فاضي — في الرن 52740970487 الشاشة كانت مفتوحة و«إضافة» ظاهر في اللقطة
-# ومكشنة الشجرة مش شايفاه. فبندوس بالإحداثيات، وإثبات إن الدوسة وصلت هو ظهور
-# «العنوان» بعدها. لو الإحداثيات غلطت، الخطوة بتفشل بصوت عالي ومش بتعدّي.
-wait_text "إضافة" 3
-if ! grep -qF "إضافة" /tmp/w.xml 2>/dev/null; then
-  echo "uiautomator مش شايف شاشة الملاحظات — دوسة بالإحداثيات على «إضافة»"
-  adb shell input tap $((SHOT_W / 2)) $((SHOT_H * 402 / 1000))
-  sleep 3
-fi
-tap_text "إضافة"; sleep 3
-wait_text "العنوان" 10
+adb shell am start -n "$PKG/.MainActivity" --es screen "edit:notes:" >/dev/null 2>&1; sleep 5
+wait_text "العنوان" 15
+shot ui_note_editor
 shot ui_note_editor
 tap_text "العنوان"; sleep 1
 adb shell input text "CheckNote" >/dev/null 2>&1; sleep 1
