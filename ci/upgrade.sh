@@ -61,6 +61,21 @@ PY
   if [ -n "$xy" ]; then adb shell input tap $xy; echo "tap '$1' at $xy"; else echo "NOT FOUND: $1"; fi
 }
 
+
+# استنى لحد ما النص يظهر في شجرة الشاشة. أول dump بعد ما التطبيق يفتح بيرجع
+# فاضي أو بيسيب الملف القديم، فالدوسة كانت بتروح على شاشة تانية — ده اللي خلّى
+# خطوة الملاحظات تفشل في رن 52737748408 رغم إن الشاشة كانت مفتوحة صح.
+wait_text() {
+  local want="$1" tries="${2:-10}" i
+  for i in $(seq 1 "$tries"); do
+    adb shell uiautomator dump /sdcard/w.xml >/dev/null 2>&1
+    adb pull /sdcard/w.xml /tmp/w.xml >/dev/null 2>&1
+    if grep -qF "$want" /tmp/w.xml 2>/dev/null; then echo "wait_text: '$want' ظهر بعد ${i} محاولة"; return 0; fi
+    sleep 2
+  done
+  echo "NOT FOUND (wait_text): $want"; return 1
+}
+
 shot() { adb shell screencap -p "/sdcard/$1.png" >/dev/null 2>&1; adb pull "/sdcard/$1.png" "$1.png" >/dev/null 2>&1; echo "shot $1"; }
 
 echo "== 1) تثبيت القديمة"
@@ -219,6 +234,7 @@ echo "== 4f) شاشات الإضافة والتأكيد (ماكانتش بتتص
 # دي شاشات فيها أزرار خطيرة (حذف/استبدال) ومحدش شافها في أي رن. بنفتحها ونصوّرها.
 adb shell am force-stop "$PKG"; sleep 1
 adb shell am start -n "$PKG/.MainActivity" --es screen tasks >/dev/null 2>&1; sleep 5
+wait_text "إضافة" 15
 tap_text "إضافة"
 sleep 3
 shot ui_task_editor
@@ -264,7 +280,9 @@ echo "== 4g) شاشة الملاحظات — الكومبوننت المشترك
 # والملاحظات بتجرّب هنا لأنها الحالة اللي فيها حاجة زيادة: عدّاد الكلمات و«للسلة».
 adb shell am force-stop "$PKG"; sleep 1
 adb shell am start -n "$PKG/.MainActivity" --es screen notes >/dev/null 2>&1; sleep 5
+wait_text "إضافة" 15
 tap_text "إضافة"; sleep 3
+wait_text "العنوان" 10
 shot ui_note_editor
 tap_text "العنوان"; sleep 1
 adb shell input text "CheckNote" >/dev/null 2>&1; sleep 1
