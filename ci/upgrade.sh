@@ -49,6 +49,11 @@ for attr in ('text', 'content-desc'):
         b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', tag)
         if not b:
             continue
+        # خانة الكتابة نفسها بتحتوي النص اللي كتبناه — الدوس عليها بيعيد المؤشر
+        # مكانه بدل ما يفتح النتيجة. بنتخطاها وندوس على النتيجة.
+        cls = re.search(r'class="([^"]*)"', tag)
+        if cls and 'EditText' in cls.group(1):
+            continue
         print((int(b.group(1)) + int(b.group(3))) // 2, (int(b.group(2)) + int(b.group(4))) // 2)
         raise SystemExit(0)
 PY
