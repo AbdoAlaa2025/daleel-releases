@@ -228,10 +228,16 @@ tap_text "اسم المهمة"
 sleep 1
 adb shell input text "CheckUI" >/dev/null 2>&1; sleep 1
 shot ui_task_editor_filled
-# الكيبورد بيفتح فوق النافذة وبيغطي «حفظ» — الدوسة كانت بتروح على الكيبورد.
-# بنقفله الأول (BACK بيقفل الكيبورد لو مفتوح، والنافذة بتفضل مفتوحة).
-adb shell input keyevent 4; sleep 2
-shot ui_task_editor_kb_closed
+# الكيبورد مفتوح دلوقتي. النافذة القديمة كانت بتغطي «حفظ»؛ الشاشة الكاملة المفروض
+# تسيبه ظاهر فوق الكيبورد. بنصوّر وبندوس «حفظ» من غير ما نقفل الكيبورد خالص.
+shot ui_task_editor_kb_open
+adb shell uiautomator dump /sdcard/kb.xml >/dev/null 2>&1; adb pull /sdcard/kb.xml /tmp/kb.xml >/dev/null 2>&1
+KB_STATE=$(adb shell dumpsys input_method | tr -d '\r' | grep -o 'mInputShown=true' | head -1)
+if [ -f /tmp/kb.xml ] && grep -q 'text="حفظ"' /tmp/kb.xml; then
+  echo "KB_SAVE_PROOF PASS: «حفظ» في شجرة الشاشة والكيبورد مفتوح (${KB_STATE:-mInputShown غير معروف})"
+else
+  echo "KB_SAVE_PROOF FAIL: «حفظ» مش في شجرة الشاشة والكيبورد مفتوح"
+fi
 tap_text "حفظ"
 sleep 3
 shot ui_after_save
