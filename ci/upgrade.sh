@@ -230,6 +230,14 @@ shot ui_task_editor_kb_closed
 tap_text "حفظ"
 sleep 3
 shot ui_after_save
+# المهمة الجديدة مش بالضرورة أول القايمة (الترتيب الافتراضي مش بالأحدث)،
+# فبندوّر عليها بالبحث بدل ما نفترض إنها ظاهرة. «NOT FOUND» هنا كان معناه
+# إنها تحت الشاشة، مش إن الحفظ فشل.
+tap_text "بحث…"
+sleep 1
+adb shell input text "CheckUI" >/dev/null 2>&1; sleep 2
+adb shell input keyevent 4; sleep 1
+shot ui_search_result
 tap_text "CheckUI"
 sleep 3
 shot ui_task_detail
@@ -244,3 +252,6 @@ echo "== 5) فحص القاعدة بعد الترقية"
 adb pull "$DB" db_after.db
 python3 ci/db_check.py db_after.db check
 python3 ci/db_check.py db_after.db recurring
+# إثبات إن الحفظ من النافذة الجديدة وصل للقاعدة فعلًا (مش بس الشاشة اتقفلت).
+CHECKUI=$(python3 -c "import sqlite3;print(sqlite3.connect('db_after.db').execute(\"select count(*) from tasks where title='CheckUI'\").fetchone()[0])" 2>/dev/null || echo 0)
+if [ "${CHECKUI:-0}" -ge 1 ]; then echo "SAVE_PROOF PASS: المهمة CheckUI اتحفظت في القاعدة"; else echo "SAVE_PROOF FAIL: المهمة CheckUI مش في القاعدة"; fi
