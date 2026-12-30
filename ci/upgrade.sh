@@ -280,7 +280,16 @@ echo "== 4g) شاشة الملاحظات — الكومبوننت المشترك
 # والملاحظات بتجرّب هنا لأنها الحالة اللي فيها حاجة زيادة: عدّاد الكلمات و«للسلة».
 adb shell am force-stop "$PKG"; sleep 1
 adb shell am start -n "$PKG/.MainActivity" --es screen notes >/dev/null 2>&1; sleep 5
-wait_text "إضافة" 15
+# الشاشة الفاضية للملاحظات فيها رسمة بتتحرك، فـuiautomator مابيوصلش لحالة سكون
+# وdump بيرجع فاضي — في الرن 52740970487 الشاشة كانت مفتوحة و«إضافة» ظاهر في اللقطة
+# ومكشنة الشجرة مش شايفاه. فبندوس بالإحداثيات، وإثبات إن الدوسة وصلت هو ظهور
+# «العنوان» بعدها. لو الإحداثيات غلطت، الخطوة بتفشل بصوت عالي ومش بتعدّي.
+wait_text "إضافة" 3
+if ! grep -qF "إضافة" /tmp/w.xml 2>/dev/null; then
+  echo "uiautomator مش شايف شاشة الملاحظات — دوسة بالإحداثيات على «إضافة»"
+  adb shell input tap $((SHOT_W / 2)) $((SHOT_H * 402 / 1000))
+  sleep 3
+fi
 tap_text "إضافة"; sleep 3
 wait_text "العنوان" 10
 shot ui_note_editor
@@ -303,16 +312,36 @@ else
 fi
 tap_text "حفظ"; sleep 3
 shot ui_note_saved
-tap_text "تعديل"; sleep 3
-shot ui_note_edit
-adb shell uiautomator dump /sdcard/kbe.xml >/dev/null 2>&1; adb pull /sdcard/kbe.xml /tmp/kbe.xml >/dev/null 2>&1
-if [ -f /tmp/kbe.xml ] && grep -q 'text="للسلة"' /tmp/kbe.xml; then
-  echo "TRASH_LABEL_PROOF PASS: «للسلة» ظاهر في وضع التعديل"
+# «للسلة» مابيبانش غير في وضع التعديل. بندخل على الملاحظة اللي اتكتبت من الراوت
+# مباشرة (الـid من القاعدة) بدل ما ندوّر على كارت في قايمة فيها رسمة متحركة.
+adb pull "$DB" /tmp/note.db >/dev/null 2>&1
+NOTE_ID=$(python3 - /tmp/note.db <<'PY'
+import sqlite3, sys
+try:
+    c = sqlite3.connect(sys.argv[1])
+    r = c.execute("select max(id) from notes where title like '%CheckNote%'").fetchone()
+    print(r[0] if r and r[0] else "")
+except Exception:
+    print("")
+PY
+)
+echo "note id: ${NOTE_ID:-مفيش}"
+if [ -n "$NOTE_ID" ]; then
+  adb shell am force-stop "$PKG"; sleep 1
+  adb shell am start -n "$PKG/.MainActivity" --es screen "edit:notes:$NOTE_ID" >/dev/null 2>&1; sleep 5
+  wait_text "للسلة" 10
+  shot ui_note_edit
+  adb shell uiautomator dump /sdcard/kbe.xml >/dev/null 2>&1; adb pull /sdcard/kbe.xml /tmp/kbe.xml >/dev/null 2>&1
+  if [ -f /tmp/kbe.xml ] && grep -q 'للسلة' /tmp/kbe.xml; then
+    echo "TRASH_LABEL_PROOF PASS: «للسلة» ظاهر في وضع التعديل"
+  else
+    echo "TRASH_LABEL_PROOF FAIL: «للسلة» مش ظاهر في وضع التعديل"
+  fi
+  tap_text "إلغاء"; sleep 2
+  shot ui_note_after_cancel
 else
-  echo "TRASH_LABEL_PROOF FAIL: «للسلة» مش ظاهر في وضع التعديل"
+  echo "TRASH_LABEL_PROOF FAIL: مفيش id للملاحظة، فمش قادرين نفتح وضع التعديل"
 fi
-tap_text "إلغاء"; sleep 2
-shot ui_note_after_cancel
 
 echo "== 5) فحص القاعدة بعد الترقية"
 adb pull "$DB" db_after.db
