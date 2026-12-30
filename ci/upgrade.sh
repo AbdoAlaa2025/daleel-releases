@@ -217,6 +217,10 @@ adb shell am start -n "$PKG/.MainActivity" --es screen tasks >/dev/null 2>&1; sl
 tap_text "إضافة"
 sleep 3
 shot ui_task_editor
+# لازم ندوس على خانة الاسم الأول — input text بيكتب في المكان اللي عليه focus،
+# ومن غير الدوسة الكلام بيروح في الفراغ والمهمة بتتحفظ فاضية (والتطبيق بيرفضها).
+tap_text "اسم المهمة"
+sleep 1
 adb shell input text "CheckUI" >/dev/null 2>&1; sleep 1
 shot ui_task_editor_filled
 tap_text "حفظ"
