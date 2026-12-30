@@ -210,6 +210,28 @@ done
 cat nav_report.txt
 adb shell am force-stop "$PKG"; sleep 2
 
+echo "== 4f) شاشات الإضافة والتأكيد (ماكانتش بتتصوّر خالص)"
+# دي شاشات فيها أزرار خطيرة (حذف/استبدال) ومحدش شافها في أي رن. بنفتحها ونصوّرها.
+adb shell am force-stop "$PKG"; sleep 1
+adb shell am start -n "$PKG/.MainActivity" --es screen tasks >/dev/null 2>&1; sleep 5
+tap_text "إضافة"
+sleep 3
+shot ui_task_editor
+adb shell input text "CheckUI" >/dev/null 2>&1; sleep 1
+shot ui_task_editor_filled
+tap_text "حفظ"
+sleep 3
+shot ui_after_save
+tap_text "CheckUI"
+sleep 3
+shot ui_task_detail
+tap_text "مسح المهمة"
+sleep 2
+shot ui_delete_confirm
+tap_text "إلغاء"
+sleep 2
+shot ui_after_cancel
+
 echo "== 5) فحص القاعدة بعد الترقية"
 adb pull "$DB" db_after.db
 python3 ci/db_check.py db_after.db check
