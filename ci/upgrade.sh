@@ -76,6 +76,19 @@ wait_text() {
   echo "NOT FOUND (wait_text): $want"; return 1
 }
 
+
+# قاعدة: أي خطوة بتدخل على شاشة لازم تدخل من نفس المسار اللي المستخدم بيدخل منه.
+# الراوت المباشر (--es screen) بيتخطى الشاشة اللي قبلها، وأي حاجة بتتسجل وقت رسم
+# تلك الشاشة مش هتتسجل — ده اللي خلّى اختبار قوائم المشتريات «يفشل» في حاجة
+# المستخدم بيعملها عادي. فكل استخدام ليه بيتطبع في اللوج كـ«تجاوز» صريح.
+OVERRIDES=0
+direct_route() {
+  OVERRIDES=$((OVERRIDES + 1))
+  echo "تجاوز #$OVERRIDES: فتح الراوت '$1' مباشرة — مش مسار المستخدم"
+  adb shell am force-stop "$PKG"; sleep 1
+  adb shell am start -n "$PKG/.MainActivity" --es screen "$1" >/dev/null 2>&1; sleep 4
+}
+
 shot() { adb shell screencap -p "/sdcard/$1.png" >/dev/null 2>&1; adb pull "/sdcard/$1.png" "$1.png" >/dev/null 2>&1; echo "shot $1"; }
 
 echo "== 1) تثبيت القديمة"
@@ -355,7 +368,7 @@ for T in events family expenses shopping_lists; do
     fi
     tap_text "إضافة"; sleep 3
   else
-    adb shell am start -n "$PKG/.MainActivity" --es screen "edit:$T:" >/dev/null 2>&1; sleep 4
+    direct_route "edit:$T:"
   fi
   wait_text "حفظ" 10 >/dev/null
   shot "ui_${T}_editor"
@@ -392,6 +405,51 @@ PY
   fi
 done
 
+echo "== 4i) عناصر قائمة المشتريات (ShoppingDetails) — من القايمة لداخل القائمة"
+adb shell am force-stop "$PKG"; sleep 1
+adb shell am start -n "$PKG/.MainActivity" --es screen shopping >/dev/null 2>&1; sleep 4
+wait_text "Checkshopping_lists" 10 >/dev/null
+tap_text "Checkshopping_lists"; sleep 3
+wait_text "إضافة" 3 >/dev/null
+if ! grep -qF "إضافة" /tmp/w.xml 2>/dev/null; then
+  echo "uiautomator مش شايف عناصر القائمة — دوسة بالإحداثيات على «إضافة»"
+  adb shell input tap $((SHOT_W / 2)) $((SHOT_H * 402 / 1000)); sleep 3
+fi
+tap_text "إضافة"; sleep 3
+wait_text "العنصر" 10 >/dev/null
+shot ui_shopping_items_editor
+adb pull "$DB" /tmp/pre_items.db >/dev/null 2>&1
+BEFORE_I=$(python3 - /tmp/pre_items.db <<'PY'
+import sqlite3, sys
+try:
+    print(sqlite3.connect(sys.argv[1]).execute("select coalesce(max(id),0) from shopping_items").fetchone()[0])
+except Exception:
+    print("err")
+PY
+)
+adb shell input tap $((SHOT_W / 2)) $((SHOT_H * 185 / 1000)); sleep 1
+adb shell input text "Checkitem" >/dev/null 2>&1; sleep 1
+shot ui_shopping_items_editor_kb
+adb shell uiautomator dump /sdcard/kb_items.xml >/dev/null 2>&1; adb pull /sdcard/kb_items.xml /tmp/kb_items.xml >/dev/null 2>&1
+if grep -q 'text="حفظ"' /tmp/kb_items.xml 2>/dev/null; then echo "KB_SAVE_PROOF_shopping_items PASS"; else echo "KB_SAVE_PROOF_shopping_items FAIL"; fi
+if grep -q 'text="إلغاء"' /tmp/kb_items.xml 2>/dev/null; then echo "CANCEL_TOP_PROOF_shopping_items PASS"; else echo "CANCEL_TOP_PROOF_shopping_items FAIL"; fi
+tap_text "حفظ"; sleep 3
+shot ui_shopping_items_after_save
+adb pull "$DB" /tmp/post_items.db >/dev/null 2>&1
+AFTER_I=$(python3 - /tmp/post_items.db <<'PY'
+import sqlite3, sys
+try:
+    print(sqlite3.connect(sys.argv[1]).execute("select coalesce(max(id),0) from shopping_items").fetchone()[0])
+except Exception:
+    print("err")
+PY
+)
+if [ -n "$AFTER_I" ] && [ "$AFTER_I" != "err" ] && [ "$AFTER_I" != "$BEFORE_I" ]; then
+  echo "SCREEN_SAVE_PROOF_shopping_items PASS ($BEFORE_I → $AFTER_I)"
+else
+  echo "SCREEN_SAVE_PROOF_shopping_items FAIL ($BEFORE_I → $AFTER_I)"
+fi
+
 echo "== 5) فحص القاعدة بعد الترقية"
 adb pull "$DB" db_after.db
 python3 ci/db_check.py db_after.db check
@@ -399,6 +457,7 @@ python3 ci/db_check.py db_after.db recurring
 # إثبات إن الحفظ من النافذة الجديدة وصل للقاعدة فعلًا (مش بس الشاشة اتقفلت).
 CHECKUI=$(python3 -c "import sqlite3;print(sqlite3.connect('db_after.db').execute(\"select count(*) from tasks where title='CheckUI'\").fetchone()[0])" 2>/dev/null || echo 0)
 if [ "${CHECKUI:-0}" -ge 1 ]; then echo "SAVE_PROOF PASS: المهمة CheckUI اتحفظت في القاعدة"; else echo "SAVE_PROOF FAIL: المهمة CheckUI مش في القاعدة"; fi
+echo "تجاوزات مسار المستخدم في الرن: $OVERRIDES (كل واحدة مطبوعة فوق باسم الراوت)"
 NOTE_ROW=$(python3 - db_after.db <<'PY'
 import sqlite3, sys
 try:
