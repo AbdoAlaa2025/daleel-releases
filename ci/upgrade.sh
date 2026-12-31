@@ -343,7 +343,20 @@ echo "== 4h) إثبات مستقل للشاشات الأربعة الباقية 
 # بنقارن أعلى id في الجدول قبل وبعد — دليل إن الحفظ وصل للقاعدة مش بس الشاشة قفلت.
 for T in events family expenses shopping_lists; do
   adb shell am force-stop "$PKG"; sleep 1
-  adb shell am start -n "$PKG/.MainActivity" --es screen "edit:$T:" >/dev/null 2>&1; sleep 4
+  if [ "$T" = "shopping_lists" ]; then
+    # قوائم المشتريات موديولها مش في modules() — بيتسجل وقت رسم الشاشة نفسها.
+    # فالراوت المباشر `edit:shopping_lists:` مابيلاقيهوش وبيرجع فورًا (شوفناها في
+    # رن 52930118157: الشاشة طلعت الرئيسية). فبندخل من القايمة → «إضافة» زي المستخدم.
+    adb shell am start -n "$PKG/.MainActivity" --es screen shopping >/dev/null 2>&1; sleep 4
+    wait_text "إضافة" 3 >/dev/null
+    if ! grep -qF "إضافة" /tmp/w.xml 2>/dev/null; then
+      echo "uiautomator مش شايف قايمة المشتريات — دوسة بالإحداثيات على «إضافة»"
+      adb shell input tap $((SHOT_W / 2)) $((SHOT_H * 402 / 1000)); sleep 3
+    fi
+    tap_text "إضافة"; sleep 3
+  else
+    adb shell am start -n "$PKG/.MainActivity" --es screen "edit:$T:" >/dev/null 2>&1; sleep 4
+  fi
   wait_text "حفظ" 10 >/dev/null
   shot "ui_${T}_editor"
   adb pull "$DB" /tmp/pre_$T.db >/dev/null 2>&1
