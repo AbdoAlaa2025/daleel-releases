@@ -89,6 +89,21 @@ direct_route() {
   adb shell am start -n "$PKG/.MainActivity" --es screen "$1" >/dev/null 2>&1; sleep 4
 }
 
+
+# الشاشات الفاضية فيها رسمة بتتحرك، فـuiautomator بيرجع شجرة فاضية (شوفناها في
+# الملاحظات وقوائم المشتريات). بنضرب مكان زرار «إضافة» بالإحداثيات — والزرار
+# مش في نفس المكان في كل شاشة، فبنجرب المكانين وبنأكد بظهور أول حقل في شاشة التحرير.
+tap_empty_state_add() {
+  local verify="$1"
+  adb shell input tap $((SHOT_W / 2)) $((SHOT_H * 309 / 1000)); sleep 3
+  if wait_text "$verify" 4 >/dev/null 2>&1; then echo "دوسة «إضافة» وصلت (309)"; return 0; fi
+  echo "الدوسة على 309 ماجابتش شاشة التحرير — بنجرب 402"
+  adb shell input tap $((SHOT_W / 2)) $((SHOT_H * 402 / 1000)); sleep 3
+  if wait_text "$verify" 6 >/dev/null 2>&1; then echo "دوسة «إضافة» وصلت (402)"; return 0; fi
+  echo "FAIL: الدوسة على «إضافة» ماجابتش شاشة التحرير (شافت «$verify»؟ لأ)"
+  return 1
+}
+
 shot() { adb shell screencap -p "/sdcard/$1.png" >/dev/null 2>&1; adb pull "/sdcard/$1.png" "$1.png" >/dev/null 2>&1; echo "shot $1"; }
 
 echo "== 1) تثبيت القديمة"
@@ -361,12 +376,7 @@ for T in events family expenses shopping_lists; do
     # فالراوت المباشر `edit:shopping_lists:` مابيلاقيهوش وبيرجع فورًا (شوفناها في
     # رن 52930118157: الشاشة طلعت الرئيسية). فبندخل من القايمة → «إضافة» زي المستخدم.
     adb shell am start -n "$PKG/.MainActivity" --es screen shopping >/dev/null 2>&1; sleep 4
-    wait_text "إضافة" 3 >/dev/null
-    if ! grep -qF "إضافة" /tmp/w.xml 2>/dev/null; then
-      echo "uiautomator مش شايف قايمة المشتريات — دوسة بالإحداثيات على «إضافة»"
-      adb shell input tap $((SHOT_W / 2)) $((SHOT_H * 402 / 1000)); sleep 3
-    fi
-    tap_text "إضافة"; sleep 3
+    tap_empty_state_add "اسم القائمة"
   else
     direct_route "edit:$T:"
   fi
@@ -410,13 +420,7 @@ adb shell am force-stop "$PKG"; sleep 1
 adb shell am start -n "$PKG/.MainActivity" --es screen shopping >/dev/null 2>&1; sleep 4
 wait_text "Checkshopping_lists" 10 >/dev/null
 tap_text "Checkshopping_lists"; sleep 3
-wait_text "إضافة" 3 >/dev/null
-if ! grep -qF "إضافة" /tmp/w.xml 2>/dev/null; then
-  echo "uiautomator مش شايف عناصر القائمة — دوسة بالإحداثيات على «إضافة»"
-  adb shell input tap $((SHOT_W / 2)) $((SHOT_H * 402 / 1000)); sleep 3
-fi
-tap_text "إضافة"; sleep 3
-wait_text "العنصر" 10 >/dev/null
+tap_empty_state_add "العنصر"
 shot ui_shopping_items_editor
 adb pull "$DB" /tmp/pre_items.db >/dev/null 2>&1
 BEFORE_I=$(python3 - /tmp/pre_items.db <<'PY'
