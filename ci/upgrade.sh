@@ -337,6 +337,48 @@ else
   echo "TRASH_LABEL_PROOF FAIL: مفيش id للملاحظة، فمش قادرين نفتح وضع التعديل"
 fi
 
+echo "== 4h) إثبات مستقل للشاشات الأربعة الباقية على نفس المحرر (أحداث · أسرة · مصروفات · قوائم تسوق)"
+# كل واحدة بتتفتح من الراوت مباشرة (edit:<table>: من غير id = وضع الإضافة)،
+# وبنصوّرها والكيبورد مفتوح، وبنأكد إن «حفظ» و«إلغاء» في الشجرة، وبعد الحفظ
+# بنقارن أعلى id في الجدول قبل وبعد — دليل إن الحفظ وصل للقاعدة مش بس الشاشة قفلت.
+for T in events family expenses shopping_lists; do
+  adb shell am force-stop "$PKG"; sleep 1
+  adb shell am start -n "$PKG/.MainActivity" --es screen "edit:$T:" >/dev/null 2>&1; sleep 4
+  wait_text "حفظ" 10 >/dev/null
+  shot "ui_${T}_editor"
+  adb pull "$DB" /tmp/pre_$T.db >/dev/null 2>&1
+  BEFORE=$(python3 - /tmp/pre_$T.db "$T" <<'PY'
+import sqlite3, sys
+try:
+    print(sqlite3.connect(sys.argv[1]).execute("select coalesce(max(id),0) from " + sys.argv[2]).fetchone()[0])
+except Exception:
+    print("err")
+PY
+)
+  adb shell input tap $((SHOT_W / 2)) $((SHOT_H * 185 / 1000)); sleep 1
+  adb shell input text "Check$T" >/dev/null 2>&1; sleep 1
+  shot "ui_${T}_editor_kb"
+  adb shell uiautomator dump /sdcard/kb_$T.xml >/dev/null 2>&1; adb pull /sdcard/kb_$T.xml /tmp/kb_$T.xml >/dev/null 2>&1
+  if grep -q 'text="حفظ"' /tmp/kb_$T.xml 2>/dev/null; then echo "KB_SAVE_PROOF_$T PASS"; else echo "KB_SAVE_PROOF_$T FAIL"; fi
+  if grep -q 'text="إلغاء"' /tmp/kb_$T.xml 2>/dev/null; then echo "CANCEL_TOP_PROOF_$T PASS"; else echo "CANCEL_TOP_PROOF_$T FAIL"; fi
+  tap_text "حفظ"; sleep 3
+  shot "ui_${T}_after_save"
+  adb pull "$DB" /tmp/post_$T.db >/dev/null 2>&1
+  AFTER=$(python3 - /tmp/post_$T.db "$T" <<'PY'
+import sqlite3, sys
+try:
+    print(sqlite3.connect(sys.argv[1]).execute("select coalesce(max(id),0) from " + sys.argv[2]).fetchone()[0])
+except Exception:
+    print("err")
+PY
+)
+  if [ -n "$AFTER" ] && [ "$AFTER" != "err" ] && [ "$AFTER" != "$BEFORE" ]; then
+    echo "SCREEN_SAVE_PROOF_$T PASS ($BEFORE → $AFTER)"
+  else
+    echo "SCREEN_SAVE_PROOF_$T FAIL ($BEFORE → $AFTER)"
+  fi
+done
+
 echo "== 5) فحص القاعدة بعد الترقية"
 adb pull "$DB" db_after.db
 python3 ci/db_check.py db_after.db check
