@@ -1,0 +1,58 @@
+name: DALEEL governorate QA
+run-name: DALEEL signed upgrade QA
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  signed-upgrade:
+    if: startsWith(github.ref, 'refs/heads/qa/daleel-gov-120')
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Reconstruct and verify test inputs
+        run: |
+          set -euo pipefail
+          mkdir -p daleel-qa
+          curl -fsSL --max-time 120 https://daleel-download.pages.dev/daleel-1.0.119.apk -o baseline.apk
+          printf '%s  baseline.apk\n' 84ed7170babba35d30c1da5f2f2330e970c647e495fcb2df449eb3a53332e80a | sha256sum -c
+          cp ci/daleel-1.0.120.apk candidate.apk
+          printf '%s  candidate.apk\n' 00487fcf3c8aca791cd46c2ce226f35cfe3a1d4dcf850081d3008bf41b7f5b7d | sha256sum -c
+          sha256sum baseline.apk candidate.apk > daleel-qa/apk-identity.log
+          cat daleel-qa/apk-identity.log
+          BIN="$ANDROID_HOME/build-tools/34.0.0"
+          if [ ! -x "$BIN/apksigner" ]; then sdkmanager 'build-tools;34.0.0'; fi
+          for f in baseline.apk candidate.apk; do "$BIN/apksigner" verify --print-certs "$f" | grep -F 'd04014ae886cdad70fdda98b21a529daea1b22ff58a4e149c8db43a006423469'; done
+          "$BIN/aapt" dump badging baseline.apk | grep -F "versionCode='122' versionName='1.0.119'"
+          "$BIN/aapt" dump badging candidate.apk | grep -F "versionCode='123' versionName='1.0.120'"
+      - name: Enable emulator acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install and exercise the actual signed APKs
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect
+          script: bash -o pipefail -c 'python3 ci/qa120_device.py 2>&1 | tee daleel-qa/device.log'
+      - name: Test screenshots and logs only
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: daleel-qa-governorate-${{ github.run_number }}
+          retention-days: 3
+          path: |
+            daleel-qa/*.png
+            daleel-qa/*.log
+            daleel-qa/*.xml
