@@ -11,6 +11,14 @@ on:
       candidate_version:
         description: "النسخة الجديدة اللي بتتختبر (مثال 1.0.120)"
         required: true
+      candidate_path:
+        description: "مسار الـAPK جوه الفرع (لنسخة لسه ما اتنشرتش). سيبه فاضي وهو ينزّلها من الفيد."
+        required: false
+        default: ""
+      candidate_sha:
+        description: "بصمة sha256 للملف اللي في الفرع (لازم تتطابق)"
+        required: false
+        default: ""
 permissions:
   contents: read
 jobs:
@@ -30,6 +38,8 @@ jobs:
         env:
           BASE_VER: ${{ inputs.baseline_version }}
           CAND_VER: ${{ inputs.candidate_version }}
+          CAND_PATH: ${{ inputs.candidate_path }}
+          CAND_SHA: ${{ inputs.candidate_sha }}
         run: |
           set -euo pipefail
           mkdir -p daleel-qa
@@ -39,19 +49,29 @@ jobs:
               exit 1
             fi
           done
-          for pair in "baseline:$BASE_VER" "candidate:$CAND_VER"; do
-            name="${pair%%:*}"; ver="${pair##*:}"
-            url="https://daleel-download.pages.dev/daleel-${ver}.apk"
-            echo "== $name ← $url"
-            curl -fsSL --max-time 180 "$url" -o "$name.apk" || { echo "FAIL: مفيش ملف للنسخة $ver على الصفحة ($url)."; exit 1; }
-            feed_sha=$(curl -fsSL --max-time 60 "https://daleel-download.pages.dev/version.json" | python3 -c 'import json,sys;print(json.load(sys.stdin)["sha256"])')
-            file_sha=$(sha256sum "$name.apk" | awk '{print $1}')
-            if [ "$name" = "candidate" ] && [ "$file_sha" != "$feed_sha" ]; then
-              echo "FAIL: بصمة المرشّح ($file_sha) مش مطابقة لبصمة الفيد ($feed_sha)."
+          url="https://daleel-download.pages.dev/daleel-${BASE_VER}.apk"
+          echo "== baseline ← $url"
+          curl -fsSL --max-time 180 "$url" -o baseline.apk || { echo "FAIL: مفيش ملف للنسخة $BASE_VER على الصفحة ($url)."; exit 1; }
+          echo "$(sha256sum baseline.apk | awk '{print $1}')  baseline.apk"
+          if [ -n "${CAND_PATH}" ]; then
+            echo "== candidate ← ${CAND_PATH} (من الفرع)"
+            if [ ! -f "$CAND_PATH" ]; then echo "FAIL: المسار ${CAND_PATH} مش موجود على الفرع $(git rev-parse --abbrev-ref HEAD)."; exit 1; fi
+            cp "$CAND_PATH" candidate.apk
+            file_sha=$(sha256sum candidate.apk | awk '{print $1}')
+            if [ -n "${CAND_SHA}" ] && [ "$file_sha" != "$CAND_SHA" ]; then
+              echo "FAIL: بصمة المرشّح ($file_sha) مش مطابقة للبصمة المعطاة ($CAND_SHA)."
               exit 1
             fi
-            echo "$file_sha  $name.apk"
-          done
+            echo "$file_sha  candidate.apk"
+          else
+            url="https://daleel-download.pages.dev/daleel-${CAND_VER}.apk"
+            echo "== candidate ← $url"
+            curl -fsSL --max-time 180 "$url" -o candidate.apk || { echo "FAIL: مفيش ملف للنسخة $CAND_VER على الصفحة ($url)."; exit 1; }
+            feed_sha=$(curl -fsSL --max-time 60 "https://daleel-download.pages.dev/version.json" | python3 -c 'import json,sys;print(json.load(sys.stdin)["sha256"])')
+            file_sha=$(sha256sum candidate.apk | awk '{print $1}')
+            if [ "$file_sha" != "$feed_sha" ]; then echo "FAIL: بصمة المرشّح ($file_sha) مش مطابقة لبصمة الفيد ($feed_sha)."; exit 1; fi
+            echo "$file_sha  candidate.apk"
+          fi
           sha256sum baseline.apk candidate.apk > daleel-qa/apk-identity.log
           cat daleel-qa/apk-identity.log
           BIN="$ANDROID_HOME/build-tools/34.0.0"
